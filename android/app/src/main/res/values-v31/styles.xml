@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ replaced the old windowBackground splash with the SplashScreen
+  API, which ignores `@drawable/launch_background` and paints
+  `windowSplashScreenBackground` instead. Without this file, Android 12 and
+  newer would still flash white despite the drawable being navy.
+
+  Scoped to values-v31 because these attributes do not exist below API 31 and
+  would fail resource compilation if declared in the base `values/`.
+-->
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/sd_navy</item>
+        <!-- Light status-bar icons over the navy splash. -->
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">?android:colorBackground</item>
+    </style>
+</resources>

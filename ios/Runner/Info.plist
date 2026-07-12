@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>SafeDeal</string>
+	<!-- Shown verbatim in the Face ID system prompt. iOS terminates the app on
+	     the first Face ID call if this key is absent, so it is mandatory, not
+	     cosmetic. Phrased around the user's money, not our feature name. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>SafeDeal uses Face ID to make sure only you can open your wallet and release payments.</string>
+	<!-- Evidence capture. iOS terminates the app on first use if any of these
+	     keys is missing. Each says what the access is *for* — App Review
+	     rejects generic strings, and so, rightly, do users. -->
+	<key>NSCameraUsageDescription</key>
+	<string>SafeDeal uses the camera so you can photograph or record evidence for a dispute.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SafeDeal needs access to your photos so you can attach existing pictures or screenshots as dispute evidence.</string>
+	<!-- Required whenever pickVideo(source: camera) can run: recording video
+	     captures audio, even when the app never reads it. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SafeDeal records audio with any video you take as dispute evidence.</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>safedeal</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIMainStoryboardFile</key>
+	<string>Main</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+</dict>
+</plist>

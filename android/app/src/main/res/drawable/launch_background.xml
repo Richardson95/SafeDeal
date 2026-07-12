@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Painted by the OS between process start and Flutter's first frame.
+
+  Navy, so the handoff into SplashPage (also navy) is seamless. The stock white
+  background flashed white on every cold start before the navy splash appeared,
+  which reads as a crash-and-recover rather than a launch.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/sd_navy" />
+</layer-list>

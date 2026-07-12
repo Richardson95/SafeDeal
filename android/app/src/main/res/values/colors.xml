@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The one place SafeDeal's brand navy is duplicated outside Dart.
+
+      The Android window background is painted by the OS before the Flutter
+      engine exists, so it cannot read `Ramp.navy700`. If the brand navy ever
+      changes, change it here too — otherwise the first frame of every cold
+      start will flash the old colour.
+    -->
+    <color name="sd_navy">#0F3D91</color>
+    <color name="sd_navy_deep">#071F4D</color>
+	<color name="ic_launcher_background">#0F3D91</color>
+</resources>

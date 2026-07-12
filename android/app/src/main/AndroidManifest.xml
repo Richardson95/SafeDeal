@@ -1,0 +1,88 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- App-lock. USE_BIOMETRIC supersedes the deprecated USE_FINGERPRINT and
+         is granted at install time — no runtime prompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Biometric hardware is optional: a phone with only a PIN still runs
+         SafeDeal, falling back to the device credential. Marking this required
+         would silently delist the app on Play for those devices. -->
+    <uses-feature
+        android:name="android.hardware.fingerprint"
+        android:required="false"/>
+
+    <!--
+      allowBackup=false / fullBackupContent=false
+        Excludes app data from Google cloud backup and device-to-device
+        transfer. Secure-storage material must never be restorable onto a
+        different handset — that resurrects a live session on an attacker's
+        phone straight from a backup.
+
+      usesCleartextTraffic=false
+        Blocks plain HTTP app-wide, so an accidental http:// endpoint fails
+        loudly in development instead of leaking tokens in production.
+    -->
+    <application
+        android:label="SafeDeal"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!--
+      Package visibility (Android 11+). Without these, `resolveActivity` returns
+      null and image_picker silently finds no camera app.
+
+      Note what is NOT here: `android.permission.CAMERA`. image_picker captures
+      through ACTION_IMAGE_CAPTURE, which delegates to the camera app and needs
+      no permission. Declaring CAMERA would oblige us to request it at runtime
+      for no gain — and an escrow app asking for camera access at launch is
+      exactly the kind of thing that makes people close it.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT"/>
+            <data android:mimeType="*/*"/>
+        </intent>
+    </queries>
+</manifest>

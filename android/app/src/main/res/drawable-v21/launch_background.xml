@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  API 21+ variant. Same navy as the base drawable.
+
+  The stock version here resolves `?android:colorBackground`, which follows the
+  system light/dark theme. SafeDeal's splash is navy in both, so it must be
+  pinned rather than inherited — otherwise a dark-mode device launches black
+  and a light-mode device launches white.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/sd_navy" />
+</layer-list>
