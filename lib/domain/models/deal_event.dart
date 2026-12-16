@@ -15,6 +15,7 @@ enum DealEventType {
   declined('Terms declined'),
   funded('Funds deposited into escrow'),
   delivered('Seller marked as delivered'),
+  lateDeliveryReported('Buyer reported late delivery'),
   confirmed('Buyer confirmed delivery'),
   released('Payment released to seller'),
   disputeOpened('Dispute opened'),

@@ -92,9 +92,10 @@ class _OpenDisputeFormState extends ConsumerState<_OpenDisputeForm> {
   }
 
   Future<void> _attach() async {
-    final draft = await EvidencePicker.show(context, ref);
-    if (draft == null || !mounted) return;
-    setState(() => _evidence.add(draft));
+    final drafts =
+        await EvidencePicker.show(context, ref, dealId: widget.deal.id);
+    if (drafts.isEmpty || !mounted) return;
+    setState(() => _evidence.addAll(drafts));
   }
 
   Future<void> _remove(EvidenceDraft draft) async {
@@ -298,6 +299,7 @@ class _OpenDisputeFormState extends ConsumerState<_OpenDisputeForm> {
         submittedAt: DateTime.now(),
         file: draft.file,
         note: draft.note,
+        platform: draft.platform,
       );
 }
 

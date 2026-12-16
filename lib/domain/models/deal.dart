@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'deal_status.dart';
+import 'fees.dart';
 import 'money.dart';
 import 'trust_score.dart';
 import 'verification_level.dart';
@@ -9,12 +10,16 @@ import 'verification_level.dart';
 /// agent sees, and eventually the risk model — a ₦2m "phone" deal between two
 /// week-old accounts deserves more scrutiny than a ₦2m invoice between two
 /// verified businesses.
+///
+/// There is deliberately no "digital product" category. Social media accounts
+/// break the platforms' rules and a seller can recover one after release;
+/// courses, software licences and domains are hard to prove delivered and
+/// attract piracy. None of them can be settled fairly in a dispute.
 enum DealCategory {
   physicalGoods('Physical goods', 'Phones, laptops, electronics, clothing'),
   freelanceService('Freelance service', 'Design, code, writing, video, ads'),
   vehicle('Vehicle', 'Cars, bikes, parts — pending inspection'),
   realEstate('Property', 'Land, rent, agency fees, documents'),
-  digitalProduct('Digital product', 'Courses, software, domains, accounts'),
   construction('Construction', 'Milestone-based project payments'),
   other('Other', 'Anything else two people agree on');
 
@@ -23,12 +28,14 @@ enum DealCategory {
   final String hint;
 }
 
-/// Who absorbs the platform fee. Agreed up front, because discovering it at
-/// payout is how marketplaces earn their first one-star reviews.
+/// Who pays SafeDeal's fee. 50/50 by default. Whoever creates the deal can
+/// change it (say the vendor offers to cover it all), and the other side
+/// agrees to it by accepting the terms. Agreed up front, because discovering
+/// it at payout is how marketplaces earn their first one-star reviews.
 enum FeePayer {
+  split('Split 50/50'),
   buyer('Buyer pays the fee'),
-  seller('Seller pays the fee'),
-  split('Fee is split evenly');
+  seller('Vendor pays the fee');
 
   const FeePayer(this.label);
   final String label;
@@ -99,18 +106,19 @@ class Deal {
     required this.seller,
     required this.currentUserIsBuyer,
     required this.createdAt,
-    this.feeBasisPoints = defaultFeeBasisPoints,
-    this.feePayer = FeePayer.buyer,
+    this.feePayer = FeePayer.split,
     this.milestones = const [],
     this.fundedAt,
     this.deliveredAt,
     this.deliveryDeadline,
     this.preDisputeStatus,
     this.inspectionWindow = const Duration(days: 3),
+    this.lateDeliveryReportedAt,
   });
 
-  /// 2% — the headline rate from the business plan.
-  static const defaultFeeBasisPoints = 200;
+  /// How long after a missed delivery date a buyer becomes due a refund.
+  static const lateDeliveryGrace = Duration(hours: 48);
+
 
   final String id;
 
@@ -135,7 +143,6 @@ class Deal {
   final bool currentUserIsBuyer;
 
   final DateTime createdAt;
-  final int feeBasisPoints;
   final FeePayer feePayer;
   final List<DealMilestone> milestones;
 
@@ -160,29 +167,69 @@ class Deal {
   /// How long the buyer has to inspect before auto-release.
   final Duration inspectionWindow;
 
+  /// When the buyer told SafeDeal the vendor missed [deliveryDeadline].
+  final DateTime? lateDeliveryReportedAt;
+
+  /// When a late-delivery refund becomes due: 48 hours after the agreed
+  /// delivery date. Null if the deal has no delivery date.
+  DateTime? get lateRefundDueAt => deliveryDeadline?.add(lateDeliveryGrace);
+
+  /// Money is held, nothing has been delivered, and the delivery date passed.
+  bool isOverdue(DateTime now) =>
+      status == DealStatus.funded &&
+      deliveryDeadline != null &&
+      now.isAfter(deliveryDeadline!);
+
+  /// The buyer may report a late delivery once, after the delivery date.
+  bool canReportLateDelivery(DateTime now) =>
+      currentUserIsBuyer && isOverdue(now) && lateDeliveryReportedAt == null;
+
+  /// Reported late, and the 48-hour grace has run out with nothing delivered.
+  /// An admin can now refund the buyer. If the vendor marks it delivered in
+  /// the meantime the deal leaves `funded` and this turns false.
+  bool isLateRefundDue(DateTime now) =>
+      isOverdue(now) &&
+      lateDeliveryReportedAt != null &&
+      !now.isBefore(lateRefundDueAt!);
+
   DealParty get counterparty => currentUserIsBuyer ? seller : buyer;
   DealParty get self => currentUserIsBuyer ? buyer : seller;
 
   bool get isMilestoneBased => milestones.isNotEmpty;
 
-  /// The platform's cut.
-  Money get platformFee => amount.percentageOf(feeBasisPoints);
+  /// The whole fee for this deal's size, before it is split.
+  Money get fullFee => FeeSchedule.feeFor(amount);
+
+  /// Who pays what of the fee on a deal of [amount]. The one place the split
+  /// is worked out, so the create-deal review and the deal itself can never
+  /// disagree.
+  static ({Money buyer, Money seller}) feeShares(Money amount, FeePayer payer) {
+    final fee = FeeSchedule.feeFor(amount);
+    // `allocate` guarantees the two halves sum back to the whole fee.
+    return switch (payer) {
+      FeePayer.buyer => (buyer: fee, seller: Money.zero),
+      FeePayer.seller => (buyer: Money.zero, seller: fee),
+      FeePayer.split => (
+          buyer: fee.allocate(2).first,
+          seller: fee.allocate(2).last,
+        ),
+    };
+  }
+
+  /// The buyer's share of the fee.
+  Money get buyerFee => feeShares(amount, feePayer).buyer;
+
+  /// The vendor's share of the fee.
+  Money get sellerFee => feeShares(amount, feePayer).seller;
+
+  /// What SafeDeal actually earns on this deal.
+  Money get platformFee => buyerFee + sellerFee;
 
   /// Total debited from the buyer.
-  Money get buyerPays => switch (feePayer) {
-        FeePayer.buyer => amount + platformFee,
-        FeePayer.seller => amount,
-        // `allocate` guarantees the two halves sum back to the whole fee, so a
-        // split of an odd number of kobo never loses one.
-        FeePayer.split => amount + platformFee.allocate(2).first,
-      };
+  Money get buyerPays => amount + buyerFee;
 
   /// Total credited to the seller on release.
-  Money get sellerReceives => switch (feePayer) {
-        FeePayer.buyer => amount,
-        FeePayer.seller => amount - platformFee,
-        FeePayer.split => amount - platformFee.allocate(2).last,
-      };
+  Money get sellerReceives => amount - sellerFee;
 
   /// What the signed-in user's own bottom line is.
   Money get yourAmount => currentUserIsBuyer ? buyerPays : sellerReceives;
@@ -267,7 +314,6 @@ class Deal {
         seller: seller,
         currentUserIsBuyer: currentUserIsBuyer,
         createdAt: createdAt,
-        feeBasisPoints: feeBasisPoints,
         feePayer: feePayer,
         milestones: milestones,
         fundedAt: fundedAt,
@@ -275,6 +321,7 @@ class Deal {
         deliveryDeadline: deliveryDeadline,
         preDisputeStatus: preDisputeStatus,
         inspectionWindow: inspectionWindow,
+        lateDeliveryReportedAt: lateDeliveryReportedAt,
       );
 
   Deal copyWith({
@@ -283,12 +330,12 @@ class Deal {
     DealCategory? category,
     Money? amount,
     DealStatus? status,
-    int? feeBasisPoints,
     FeePayer? feePayer,
     List<DealMilestone>? milestones,
     DateTime? fundedAt,
     DateTime? deliveredAt,
     DateTime? deliveryDeadline,
+    DateTime? lateDeliveryReportedAt,
   }) =>
       Deal(
         id: id,
@@ -302,7 +349,6 @@ class Deal {
         seller: seller,
         currentUserIsBuyer: currentUserIsBuyer,
         createdAt: createdAt,
-        feeBasisPoints: feeBasisPoints ?? this.feeBasisPoints,
         feePayer: feePayer ?? this.feePayer,
         milestones: milestones ?? this.milestones,
         fundedAt: fundedAt ?? this.fundedAt,
@@ -310,15 +356,20 @@ class Deal {
         deliveryDeadline: deliveryDeadline ?? this.deliveryDeadline,
         preDisputeStatus: preDisputeStatus,
         inspectionWindow: inspectionWindow,
+        lateDeliveryReportedAt:
+            lateDeliveryReportedAt ?? this.lateDeliveryReportedAt,
       );
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Deal && other.id == id && other.status == status;
+      other is Deal &&
+          other.id == id &&
+          other.status == status &&
+          other.lateDeliveryReportedAt == lateDeliveryReportedAt;
 
   @override
-  int get hashCode => Object.hash(id, status);
+  int get hashCode => Object.hash(id, status, lateDeliveryReportedAt);
 
   @override
   String toString() => 'Deal($reference, ${status.name})';

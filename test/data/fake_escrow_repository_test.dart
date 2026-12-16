@@ -6,6 +6,8 @@ import 'package:safedeal/domain/models/deal_status.dart';
 import 'package:safedeal/domain/models/dispute.dart';
 import 'package:safedeal/domain/models/money.dart';
 import 'package:safedeal/domain/models/payment_method.dart';
+import 'package:safedeal/domain/models/trust_score.dart';
+import 'package:safedeal/domain/models/verification_level.dart';
 import 'package:safedeal/domain/repositories/escrow_repository.dart';
 
 void main() {
@@ -77,20 +79,22 @@ void main() {
   });
 
   group('fundDeal', () {
-    test('funds from the wallet when the balance covers it', () async {
-      // deal_6 is pendingAcceptance; accept, then fund. Amount ₦3.2m exceeds
-      // the ₦184,500 wallet, so use a channel that pulls externally.
+    test('funds an accepted deal by bank transfer', () async {
+      // deal_6 is pendingAcceptance; accept, then fund.
       await repo.advance('deal_6', DealStatus.awaitingFunding);
-      final deal = await repo.fundDeal('deal_6', PaymentChannel.card);
+      final deal = await repo.fundDeal('deal_6', PaymentChannel.bankTransfer);
       expect(deal.status, DealStatus.funded);
       expect(deal.fundedAt, isNotNull);
     });
 
-    test('refuses a wallet payment beyond the available balance', () async {
+    test('an unverified buyer cannot pay into a deal above ₦100,000', () async {
+      // deal_6 is ₦1.8m. The buyer's cap applies when they pay, not only
+      // when they create, because a seller may have created the deal.
       await repo.advance('deal_6', DealStatus.awaitingFunding);
+      repo.myLevel = VerificationLevel.basic;
       expect(
-        () => repo.fundDeal('deal_6', PaymentChannel.wallet),
-        throwsA(isA<InsufficientFunds>()),
+        () => repo.fundDeal('deal_6', PaymentChannel.bankTransfer),
+        throwsA(isA<LimitExceeded>()),
       );
     });
 
@@ -163,6 +167,47 @@ void main() {
       final events = await repo.watchEvents('deal_4').first;
       expect(events.last.type, DealEventType.evidenceAdded);
     });
+
+    test('refuses a file that was never uploaded', () {
+      expect(
+        () => repo.addEvidence(
+          'deal_4',
+          EvidenceDraft(
+            kind: EvidenceKind.chat,
+            label: 'WhatsApp chat',
+            platform: ChatPlatform.whatsapp,
+            file: const StoredFile(
+              path: '/private/evidence/a.jpg',
+              sizeBytes: 1024,
+              mimeType: 'image/jpeg',
+            ),
+          ),
+        ),
+        throwsA(isA<DisputeNotAllowed>()),
+      );
+    });
+
+    test('keeps where a chat took place', () async {
+      final updated = await repo.addEvidence(
+        'deal_4',
+        EvidenceDraft(
+          kind: EvidenceKind.chat,
+          label: 'Instagram chat',
+          platform: ChatPlatform.instagram,
+          file: const StoredFile(
+            path: '/private/evidence/a.jpg',
+            sizeBytes: 1024,
+            mimeType: 'image/jpeg',
+            remoteId: 'evd_test',
+          ),
+        ),
+      );
+
+      final added = updated.evidence.last;
+      expect(added.kind, EvidenceKind.chat);
+      expect(added.platform, ChatPlatform.instagram);
+      expect(added.file!.isUploaded, isTrue);
+    });
   });
 
   group('messages', () {
@@ -193,6 +238,47 @@ void main() {
     });
   });
 
+  group('selling needs BVN', () {
+    DealDraft draft({required bool buyer}) => DealDraft(
+          title: 'Shoes',
+          description: 'Two pairs of sneakers',
+          category: DealCategory.physicalGoods,
+          amount: Money.fromMajor(30000),
+          counterpartyContact: 'someone@example.com',
+          currentUserIsBuyer: buyer,
+        );
+
+    test('an unverified user can buy', () async {
+      repo.myLevel = VerificationLevel.basic;
+      final deal = await repo.createDeal(draft(buyer: true));
+      expect(deal.currentUserIsBuyer, isTrue);
+    });
+
+    test('an unverified user cannot create a deal as the seller', () {
+      repo.myLevel = VerificationLevel.basic;
+      expect(
+        () => repo.createDeal(draft(buyer: false)),
+        throwsA(isA<SellerNotVerified>()),
+      );
+    });
+
+    test('an unverified seller cannot accept a deal', () async {
+      // The buyer creates the deal; the seller is the one who accepts.
+      final deal = await repo.createDeal(draft(buyer: false));
+      repo.myLevel = VerificationLevel.basic;
+      expect(
+        () => repo.advance(deal.id, DealStatus.awaitingFunding),
+        throwsA(isA<SellerNotVerified>()),
+      );
+    });
+
+    test('a BVN-verified seller can accept', () async {
+      final deal = await repo.createDeal(draft(buyer: false));
+      final accepted = await repo.advance(deal.id, DealStatus.awaitingFunding);
+      expect(accepted.status, DealStatus.awaitingFunding);
+    });
+  });
+
   group('createDeal', () {
     test('mints a reference with no confusable characters', () async {
       final deal = await repo.createDeal(
@@ -200,7 +286,7 @@ void main() {
           title: 'Test',
           description: 'Test deal',
           category: DealCategory.other,
-          amount: Money.fromMajor(1000),
+          amount: Money.fromMajor(10000),
           counterpartyContact: 'someone@example.com',
           currentUserIsBuyer: true,
         ),
@@ -237,7 +323,7 @@ void main() {
           title: 'Test',
           description: 'Test deal',
           category: DealCategory.other,
-          amount: Money.fromMajor(1000),
+          amount: Money.fromMajor(10000),
           counterpartyContact: 'someone@example.com',
           currentUserIsBuyer: true,
         ),
@@ -250,4 +336,124 @@ void main() {
       );
     });
   });
+
+  group('late delivery', () {
+    // deal_7 is funded; its delivery date passed 20 hours ago, so the refund
+    // falls due in 28 hours. deal_1 is funded with a date 3 days away.
+
+    test('the buyer can report a delivery once it is past the date', () async {
+      final deal = await repo.reportLateDelivery('deal_7');
+      expect(deal.lateDeliveryReportedAt, isNotNull);
+
+      final events = await repo.watchEvents('deal_7').first;
+      expect(events.last.type, DealEventType.lateDeliveryReported);
+    });
+
+    test('cannot report before the delivery date', () {
+      expect(
+        () => repo.reportLateDelivery('deal_1'),
+        throwsA(isA<IllegalTransition>()),
+      );
+    });
+
+    test('cannot report the same deal twice', () async {
+      await repo.reportLateDelivery('deal_7');
+      expect(
+        () => repo.reportLateDelivery('deal_7'),
+        throwsA(isA<IllegalTransition>()),
+      );
+    });
+
+    test('only staff can refund', () async {
+      await repo.reportLateDelivery('deal_7');
+      expect(
+        () => repo.refundLateDelivery('deal_7'),
+        throwsA(isA<NotAuthorisedToAdjudicate>()),
+      );
+    });
+
+    test('staff cannot refund before the 48 hours are up', () async {
+      await repo.reportLateDelivery('deal_7');
+      repo.actingAsAgent = true;
+      expect(
+        () => repo.refundLateDelivery('deal_7'),
+        throwsA(isA<IllegalTransition>()),
+      );
+    });
+  });
+
+  group('late delivery rules on Deal', () {
+    Deal funded({required Duration sinceDeadline, DateTime? reportedAt}) {
+      final now = DateTime.now();
+      return Deal(
+        id: 'd',
+        reference: 'SD-TEST01',
+        title: 'Shoes',
+        description: 'Sneakers',
+        category: DealCategory.physicalGoods,
+        amount: Money.fromMajor(20000),
+        status: DealStatus.funded,
+        buyer: DealParty(
+          userId: 'b',
+          displayName: 'Buyer',
+          verification: VerificationLevel.basic,
+          trustScore: _score(VerificationLevel.basic),
+        ),
+        seller: DealParty(
+          userId: 's',
+          displayName: 'Seller',
+          verification: VerificationLevel.identity,
+          trustScore: _score(VerificationLevel.identity),
+        ),
+        currentUserIsBuyer: true,
+        createdAt: now.subtract(const Duration(days: 7)),
+        deliveryDeadline: now.subtract(sinceDeadline),
+        lateDeliveryReportedAt: reportedAt,
+      );
+    }
+
+    test('refund falls due exactly 48 hours after the delivery date', () {
+      final d = funded(sinceDeadline: const Duration(hours: 1));
+      expect(d.lateRefundDueAt, d.deliveryDeadline!.add(Deal.lateDeliveryGrace));
+      expect(Deal.lateDeliveryGrace, const Duration(hours: 48));
+    });
+
+    test('not due until the buyer has reported it', () {
+      final d = funded(sinceDeadline: const Duration(hours: 60));
+      expect(d.isLateRefundDue(DateTime.now()), isFalse);
+      expect(d.canReportLateDelivery(DateTime.now()), isTrue);
+    });
+
+    test('reported, but still inside the 48 hours: not due', () {
+      final d = funded(
+        sinceDeadline: const Duration(hours: 20),
+        reportedAt: DateTime.now(),
+      );
+      expect(d.isLateRefundDue(DateTime.now()), isFalse);
+    });
+
+    test('reported and past the 48 hours: due', () {
+      final d = funded(
+        sinceDeadline: const Duration(hours: 49),
+        reportedAt: DateTime.now().subtract(const Duration(hours: 10)),
+      );
+      expect(d.isLateRefundDue(DateTime.now()), isTrue);
+    });
+
+    test('once delivered, a refund is never due', () {
+      final d = funded(
+        sinceDeadline: const Duration(hours: 49),
+        reportedAt: DateTime.now().subtract(const Duration(hours: 10)),
+      ).transitionTo(DealStatus.delivered);
+      expect(d.isLateRefundDue(DateTime.now()), isFalse);
+    });
+  });
 }
+
+TrustScore _score(VerificationLevel level) => TrustScore.compute(
+      completedDeals: 0,
+      disputesLost: 0,
+      disputesWon: 0,
+      accountAgeDays: 1,
+      verification: level,
+    );

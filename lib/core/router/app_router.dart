@@ -21,17 +21,19 @@ import '../../features/home/dashboard_page.dart';
 import '../../features/legal/legal_document_page.dart';
 import '../../features/notifications/notifications_page.dart';
 import '../../features/onboarding/onboarding_page.dart';
+import '../../features/payouts/add_payout_account_page.dart';
+import '../../features/payouts/payout_accounts_page.dart';
+import '../../features/profile/delete_account_page.dart';
 import '../../features/profile/profile_page.dart';
 import '../../features/profile/settings_page.dart';
 import '../../features/shell/app_shell.dart';
 import '../../features/splash/splash_page.dart';
 import '../../features/verification/verification_page.dart';
-import '../../features/wallet/wallet_page.dart';
 import '../providers.dart';
 
 /// Every destination in the app, named once.
 ///
-/// Screens navigate with `context.go(SdRoute.wallet.path)` rather than raw
+/// Screens navigate with `context.go(SdRoute.deals.path)` rather than raw
 /// strings, so a renamed path is a compile error instead of a dead link.
 enum SdRoute {
   // Pre-auth.
@@ -43,10 +45,9 @@ enum SdRoute {
   verifyOtp('/verify-otp'),
   forgotPassword('/forgot-password'),
 
-  // The four bottom-nav branches.
+  // The three bottom-nav branches.
   home('/home'),
   deals('/deals'),
-  wallet('/wallet'),
   profile('/profile'),
 
   // Pushed full-screen routes.
@@ -64,6 +65,9 @@ enum SdRoute {
   verification('/verification'),
   settings('/settings'),
   changePassword('/change-password'),
+  deleteAccount('/delete-account'),
+  payoutAccounts('/payout-accounts'),
+  addPayoutAccount('/payout-accounts/add'),
   notifications('/notifications'),
 
   /// Terms and privacy. Public: a person must be able to read what they are
@@ -186,9 +190,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ForgotPasswordPage(),
       ),
 
-      // The four persistent tabs. `indexedStack` keeps each branch's scroll
+      // The three persistent tabs. `indexedStack` keeps each branch's scroll
       // position and navigation stack alive across tab switches — a user who
-      // scrolls halfway down their deals, checks the wallet, and comes back
+      // scrolls halfway down their deals, checks their profile, and comes back
       // should land exactly where they left.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
@@ -207,14 +211,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: SdRoute.deals.path,
                 builder: (_, _) => const DealsListPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: SdRoute.wallet.path,
-                builder: (_, _) => const WalletPage(),
               ),
             ],
           ),
@@ -278,6 +274,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: SdRoute.changePassword.path,
         builder: (_, _) => const ChangePasswordPage(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: SdRoute.deleteAccount.path,
+        builder: (_, _) => const DeleteAccountPage(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: SdRoute.payoutAccounts.path,
+        builder: (_, _) => const PayoutAccountsPage(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: SdRoute.addPayoutAccount.path,
+        builder: (_, _) => const AddPayoutAccountPage(),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

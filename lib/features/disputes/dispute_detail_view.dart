@@ -40,15 +40,24 @@ class _DisputeDetailViewState extends ConsumerState<DisputeDetailView> {
       widget.dispute.openedByIsBuyer == widget.deal.currentUserIsBuyer;
 
   Future<void> _addEvidence() async {
-    final draft = await EvidencePicker.show(context, ref);
-    if (draft == null || !mounted) return;
+    final drafts =
+        await EvidencePicker.show(context, ref, dealId: widget.deal.id);
+    if (drafts.isEmpty || !mounted) return;
 
     setState(() => _busy = true);
     try {
-      await ref
-          .read(escrowRepositoryProvider)
-          .addEvidence(widget.deal.id, draft);
-      if (mounted) SdSnack.success(context, 'Evidence added.');
+      final repo = ref.read(escrowRepositoryProvider);
+      for (final draft in drafts) {
+        await repo.addEvidence(widget.deal.id, draft);
+      }
+      if (mounted) {
+        SdSnack.success(
+          context,
+          drafts.length == 1
+              ? 'Evidence added.'
+              : '${drafts.length} pieces of evidence added.',
+        );
+      }
     } on EscrowFailure catch (e) {
       if (mounted) SdSnack.error(context, e.message);
     } finally {

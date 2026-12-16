@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safedeal/domain/models/deal.dart';
 import 'package:safedeal/domain/models/deal_status.dart';
+import 'package:safedeal/domain/models/fees.dart';
 import 'package:safedeal/domain/models/money.dart';
 import 'package:safedeal/domain/models/trust_score.dart';
 import 'package:safedeal/domain/models/verification_level.dart';
@@ -41,43 +42,83 @@ Deal _deal({
 
 void main() {
   group('fees', () {
-    test('default rate is 2%', () {
-      expect(_deal().platformFee, Money.fromMajor(1000));
+    test('default is a 50/50 split', () {
+      final d = Deal(
+        id: 'd',
+        reference: 'SD-TEST02',
+        title: 't',
+        description: '',
+        category: DealCategory.other,
+        amount: Money.fromMajor(50000),
+        status: DealStatus.funded,
+        buyer: _party('Buyer'),
+        seller: _party('Seller'),
+        currentUserIsBuyer: true,
+        createdAt: DateTime(2026),
+      );
+      expect(d.feePayer, FeePayer.split);
     });
 
-    test('buyer pays: seller receives the full agreed amount', () {
+    test('₦50,000 is in the ₦1,000 band', () {
+      expect(_deal().fullFee, Money.fromMajor(1000));
+    });
+
+    test('split: each side pays half', () {
+      final d = _deal(feePayer: FeePayer.split);
+      expect(d.buyerPays, Money.fromMajor(50500));
+      expect(d.sellerReceives, Money.fromMajor(49500));
+    });
+
+    test('buyer pays: vendor receives the full agreed amount', () {
       final d = _deal(feePayer: FeePayer.buyer);
       expect(d.buyerPays, Money.fromMajor(51000));
       expect(d.sellerReceives, Money.fromMajor(50000));
     });
 
-    test('seller pays: buyer is debited only the agreed amount', () {
+    test('vendor pays: buyer is debited only the agreed amount', () {
       final d = _deal(feePayer: FeePayer.seller);
       expect(d.buyerPays, Money.fromMajor(50000));
       expect(d.sellerReceives, Money.fromMajor(49000));
     });
 
-    test('split: the two halves reconstitute the whole fee exactly', () {
-      // An odd fee in kobo is the interesting case — naive halving loses one.
-      final d = _deal(amount: const Money(50001), feePayer: FeePayer.split);
-      final fee = d.platformFee;
-
-      expect(
-        d.buyerPays - d.sellerReceives,
-        fee,
-        reason: 'buyer overpay + seller underpay must equal the platform fee',
-      );
-    });
-
     test('the platform never creates or destroys money', () {
       for (final payer in FeePayer.values) {
-        final d = _deal(amount: const Money(333333), feePayer: payer);
+        final d = _deal(amount: const Money(33333301), feePayer: payer);
         expect(
           d.buyerPays - d.sellerReceives,
           d.platformFee,
           reason: 'ledger must balance for ${payer.name}',
         );
       }
+    });
+  });
+
+  group('fee schedule', () {
+    Money fee(num major) => FeeSchedule.feeFor(Money.fromMajor(major));
+
+    test('band edges', () {
+      expect(fee(5000), Money.fromMajor(500));
+      expect(fee(19000), Money.fromMajor(500));
+      expect(fee(19001), Money.fromMajor(1000));
+      expect(fee(50000), Money.fromMajor(1000));
+      expect(fee(50001), Money.fromMajor(2000));
+      expect(fee(150000), Money.fromMajor(2000));
+      expect(fee(150001), Money.fromMajor(3500));
+      expect(fee(500000), Money.fromMajor(3500));
+      expect(fee(500001), Money.fromMajor(5000));
+      expect(fee(50000000), Money.fromMajor(5000));
+    });
+
+    test('a kobo over a band edge moves up a band', () {
+      expect(
+        FeeSchedule.feeFor(Money.fromMajor(19000) + const Money(1)),
+        Money.fromMajor(1000),
+      );
+    });
+
+    test('minimum fee is ₦500 and minimum deal is ₦5,000', () {
+      expect(FeeSchedule.minimumFee, Money.fromMajor(500));
+      expect(FeeSchedule.minimumDeal, Money.fromMajor(5000));
     });
   });
 

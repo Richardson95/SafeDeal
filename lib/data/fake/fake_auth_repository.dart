@@ -49,6 +49,19 @@ class FakeAuthRepository implements AuthRepository {
   /// Rate limit on *guessing* the reset code — throttles brute force.
   int _resetOtpAttempts = 0;
 
+  /// Passwords of accounts created in this session. The demo accounts' are
+  /// the constants above.
+  final Map<String, String> _signUpPasswords = {};
+
+  /// Deleted accounts. Their emails can no longer sign in.
+  final Set<String> _deleted = {};
+
+  String? _passwordFor(String email) => switch (email) {
+        demoEmail => demoPassword,
+        agentEmail => agentPassword,
+        _ => _signUpPasswords[email],
+      };
+
   @override
   SdUser? get currentUser => _current;
 
@@ -75,6 +88,10 @@ class FakeAuthRepository implements AuthRepository {
     }
 
     final address = email.trim().toLowerCase();
+    if (_deleted.contains(address)) {
+      _signInAttempts++;
+      throw const InvalidCredentials();
+    }
     final user = switch ((address, password)) {
       (demoEmail, demoPassword) => _demoUser(),
       (agentEmail, agentPassword) => _agentUser(),
@@ -121,6 +138,7 @@ class FakeAuthRepository implements AuthRepository {
       joinedAt: DateTime.now(),
     );
     _otpAttempts = 0;
+    _signUpPasswords[email.trim().toLowerCase()] = password;
   }
 
   @override
@@ -238,11 +256,7 @@ class FakeAuthRepository implements AuthRepository {
 
     // Verify the current password against the seeded credentials. A real
     // backend re-hashes and compares; here the demo accounts have const ones.
-    final expected = switch (user.email) {
-      demoEmail => demoPassword,
-      agentEmail => agentPassword,
-      _ => null,
-    };
+    final expected = _passwordFor(user.email);
     if (expected == null || currentPassword != expected) {
       throw const InvalidCredentials();
     }
@@ -267,10 +281,10 @@ class FakeAuthRepository implements AuthRepository {
 
   // --- Profile and KYC ------------------------------------------------------
 
-  /// Rejects the "expired" test document so the failure path is reachable in
+  /// A BVN ending in this is rejected, so the failure path is reachable in
   /// development. A KYC flow whose rejection screen has never been seen is a
   /// KYC flow whose rejection screen does not work.
-  static const rejectingDocumentHint = 'expired';
+  static const rejectedBvnSuffix = '0000';
 
   @override
   Future<void> submitIdentityVerification(IdentitySubmission submission) async {
@@ -281,10 +295,13 @@ class FakeAuthRepository implements AuthRepository {
     final user = _current;
     if (user == null) throw const SessionExpired();
 
-    if (submission.documentImagePath.contains(rejectingDocumentHint)) {
+    if (!RegExp(r'^\d{11}$').hasMatch(submission.bvn)) {
+      throw const VerificationRejected('A BVN is 11 digits.');
+    }
+    if (submission.bvn.endsWith(rejectedBvnSuffix)) {
       throw const VerificationRejected(
-        'We could not read that document. Make sure all four corners are '
-        'visible and the text is sharp.',
+        'We could not match your selfie to this BVN. Check the number, and '
+        'take the selfie in good light with your face fully visible.',
       );
     }
 
@@ -334,6 +351,23 @@ class FakeAuthRepository implements AuthRepository {
         verification: level,
         trustScore: user.trustScore.withVerification(level),
       );
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    await Future<void>.delayed(latency);
+
+    final user = _current;
+    if (user == null) throw const SessionExpired();
+
+    final expected = _passwordFor(user.email);
+    if (expected == null || password != expected) {
+      throw const InvalidCredentials();
+    }
+
+    _deleted.add(user.email);
+    _signUpPasswords.remove(user.email);
+    _emit(null);
+  }
 
   void dispose() => _controller.close();
 

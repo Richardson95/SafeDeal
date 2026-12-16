@@ -150,15 +150,16 @@ void main() {
       expect(VerificationLevel.unverified.permits(Money.fromMajor(1)), isFalse);
     });
 
-    test('basic is capped at ₦200,000 per deal', () {
-      expect(
-        VerificationLevel.basic.permits(Money.fromMajor(200000)),
-        isTrue,
-      );
-      expect(
-        VerificationLevel.basic.permits(Money.fromMajor(200001)),
-        isFalse,
-      );
+    test('basic is capped at ₦100,000 per deal', () {
+      expect(VerificationLevel.basic.permits(Money.fromMajor(100000)), isTrue);
+      expect(VerificationLevel.basic.permits(Money.fromMajor(100001)), isFalse);
+    });
+
+    test('only BVN-verified users can sell', () {
+      expect(VerificationLevel.unverified.canSell, isFalse);
+      expect(VerificationLevel.basic.canSell, isFalse);
+      expect(VerificationLevel.identity.canSell, isTrue);
+      expect(VerificationLevel.business.canSell, isTrue);
     });
 
     test('business has no preset ceiling', () {

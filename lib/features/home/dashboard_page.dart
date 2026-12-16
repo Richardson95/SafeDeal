@@ -6,7 +6,6 @@ import '../../core/providers.dart';
 import '../../core/router/app_router.dart';
 import '../../core/security/screen_guard.dart';
 import '../../design_system/design_system.dart';
-import '../../domain/models/money.dart';
 import '../shell/app_shell.dart';
 
 /// The home screen.
@@ -22,8 +21,8 @@ class DashboardPage extends ConsumerStatefulWidget {
 }
 
 class _DashboardPageState extends ConsumerState<DashboardPage> {
-  /// Balances start hidden is tempting, but a wallet you must tap to read is
-  /// a wallet people stop opening. Default visible; the toggle is one tap.
+  /// Balances start hidden is tempting, but a balance you must tap to read is
+  /// one people stop checking. Default visible; the toggle is one tap.
   bool _obscured = false;
 
   @override
@@ -32,8 +31,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final user = ref.watch(currentUserProvider);
     final dealsAsync = ref.watch(dealsProvider);
     final escrow = ref.watch(escrowBalanceProvider);
-    final available =
-        ref.watch(availableBalanceProvider).valueOrNull ?? Money.zero;
     final active = ref.watch(activeDealsProvider);
     final escrowed = ref.watch(escrowedDealsProvider);
 
@@ -105,7 +102,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   sliver: SliverToBoxAdapter(
                     child: SdBalanceCard(
                       escrowBalance: escrow,
-                      availableBalance: available,
                       dealsHoldingFunds: escrowed.length,
                       activeDeals: active.length,
                       obscured: _obscured,
@@ -155,8 +151,12 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                           // limitDescription already reads "Up to ₦2M per
                           // deal"; do not prefix it, and do not lowercase it —
                           // that turns the compact "₦2M" into "₦2m".
-                          '${user.verification.limitDescription}. Upgrade to '
-                          '${user.verification.next!.title} to raise your limit.',
+                          user.verification.canSell
+                              ? '${user.verification.limitDescription}. Upgrade '
+                                    'to ${user.verification.next!.title} to raise '
+                                    'your limit.'
+                              : '${user.verification.limitDescription}. Verify '
+                                    'with your BVN to sell, or to buy more.',
                         ),
                       ),
                     ),

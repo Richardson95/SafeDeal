@@ -7,9 +7,9 @@ import '../../core/providers.dart';
 import '../../core/router/app_router.dart';
 import '../../design_system/design_system.dart';
 
-/// The persistent frame around the four main tabs.
+/// The persistent frame around the three main tabs.
 ///
-/// The centre "New deal" button is not a tab — it opens a full-screen task
+/// The floating "New deal" button is not a tab — it opens a full-screen task
 /// above the shell. Escrow's primary verb deserves a permanent, unmissable
 /// affordance, and burying it in a menu is how a marketplace ends up with a
 /// beautiful dashboard nobody transacts from.
@@ -24,11 +24,6 @@ class AppShell extends ConsumerWidget {
       icon: Icons.receipt_long_outlined,
       active: Icons.receipt_long_rounded,
       label: 'Deals',
-    ),
-    (
-      icon: Icons.account_balance_wallet_outlined,
-      active: Icons.account_balance_wallet_rounded,
-      label: 'Wallet',
     ),
     (
       icon: Icons.person_outline_rounded,
@@ -65,7 +60,7 @@ class AppShell extends ConsumerWidget {
         tooltip: 'Create a new deal',
         child: const Icon(Icons.add_rounded, size: 28),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: _BottomBar(
         currentIndex: shell.currentIndex,
         onTap: _onTap,
@@ -96,8 +91,6 @@ class _BottomBar extends ConsumerWidget {
           child: Row(
             children: [
               for (var i = 0; i < AppShell._destinations.length; i++) ...[
-                // A gap in the middle for the docked FAB to sit in.
-                if (i == 2) const SizedBox(width: 72),
                 Expanded(
                   child: _NavItem(
                     destination: AppShell._destinations[i],

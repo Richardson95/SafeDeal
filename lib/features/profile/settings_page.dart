@@ -192,6 +192,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   destructive: true,
                   onTap: _signOut,
                 ),
+                SdTile(
+                  title: 'Delete account',
+                  icon: Icons.delete_forever_outlined,
+                  destructive: true,
+                  onTap: () => context.push(SdRoute.deleteAccount.path),
+                ),
               ],
             ),
             Gap.h24,

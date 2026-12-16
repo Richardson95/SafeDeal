@@ -8,12 +8,11 @@ import 'money.dart';
 /// hands off to a licensed payment provider, which is both a regulatory
 /// necessity and the reason none of these enum cases carry a PAN or an account
 /// number — there is nothing sensitive here to leak.
+///
+/// There is deliberately no wallet. Money enters escrow for one deal and leaves
+/// to a bank account when that deal ends; SafeDeal never keeps a stored balance
+/// for anyone, because that is e-money and needs a CBN licence.
 enum PaymentChannel {
-  wallet(
-    'SafeDeal wallet',
-    'Instant. Uses your available balance.',
-    feeBasisPoints: 0,
-  ),
   bankTransfer(
     'Bank transfer',
     'Transfer to a one-time account number. Confirms in minutes.',
@@ -24,11 +23,6 @@ enum PaymentChannel {
     'Instant. Verve, Mastercard, Visa.',
     // Card acquirers charge; passing it through is honest, hiding it is not.
     feeBasisPoints: 150,
-  ),
-  ussd(
-    'USSD',
-    'Dial a code from your registered phone. Works without data.',
-    feeBasisPoints: 50,
   );
 
   const PaymentChannel(
@@ -46,12 +40,9 @@ enum PaymentChannel {
   bool get hasProcessingFee => feeBasisPoints > 0;
 
   Money processingFeeOn(Money amount) => amount.percentageOf(feeBasisPoints);
-
-  /// Only the wallet can fail for insufficient funds; the rest pull externally.
-  bool get drawsFromWallet => this == wallet;
 }
 
-/// A saved bank account for withdrawals.
+/// A vendor's bank account, which escrow pays into when a deal completes.
 @immutable
 class BankAccount {
   const BankAccount({
@@ -73,4 +64,12 @@ class BankAccount {
   final bool isDefault;
 
   String get masked => '•••• $last4';
+
+  BankAccount copyWith({bool? isDefault}) => BankAccount(
+        id: id,
+        bankName: bankName,
+        accountName: accountName,
+        last4: last4,
+        isDefault: isDefault ?? this.isDefault,
+      );
 }

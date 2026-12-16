@@ -19,7 +19,7 @@ import 'package:flutter/widgets.dart';
 /// class does:
 ///   * cover the window with an opaque view when the app resigns active, so
 ///     the app-switcher snapshot and any background screenshot show the SafeDeal
-///     mark instead of a wallet balance;
+///     mark instead of an escrow balance;
 ///   * receive `userDidTakeScreenshot` *after the fact*, which lets us log the
 ///     event to the audit trail.
 ///
@@ -130,9 +130,9 @@ class ScreenGuard {
 
 /// Marks its subtree as sensitive. Protection is engaged while mounted.
 ///
-/// Wrap wallet balances, OTP entry, ID upload, and dispute evidence:
+/// Wrap escrow balances, OTP entry, ID upload, and dispute evidence:
 /// ```dart
-/// SecureScreen(child: WalletPage())
+/// SecureScreen(child: FundDealPage(dealId: id))
 /// ```
 class SecureScreen extends StatefulWidget {
   const SecureScreen({required this.child, super.key});

@@ -219,6 +219,7 @@ class SdEvidenceTile extends StatelessWidget {
 
     final icon = switch (evidence.kind) {
       EvidenceKind.photo || EvidenceKind.screenshot => Icons.image_rounded,
+      EvidenceKind.chat => Icons.forum_rounded,
       EvidenceKind.video => Icons.videocam_rounded,
       EvidenceKind.document => Icons.description_rounded,
       EvidenceKind.trackingNumber => Icons.local_shipping_rounded,
@@ -286,7 +287,9 @@ class SdEvidenceTile extends StatelessWidget {
                     Gap.h2,
                     Text(
                       [
-                        evidence.kind.label,
+                        evidence.platform != null
+                            ? '${evidence.platform!.label} chat'
+                            : evidence.kind.label,
                         if (file != null) file.humanSize,
                         evidence.submittedBy,
                         Fmt.relative(evidence.submittedAt),

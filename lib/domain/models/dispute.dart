@@ -33,7 +33,8 @@ enum EvidenceKind {
   photo('Photo', 'Take or choose a photo'),
   video('Video', 'Record or choose a video'),
   document('Document', 'PDF, receipt, contract'),
-  screenshot('Screenshot', 'A chat or listing screenshot'),
+  screenshot('Screenshot', 'A listing or page screenshot'),
+  chat('Chat', 'Screenshots or an export of where the deal was discussed'),
   trackingNumber('Tracking number', 'A courier tracking reference'),
   receipt('Receipt', 'Proof of payment');
 
@@ -49,6 +50,23 @@ enum EvidenceKind {
   bool get isImage => this == photo || this == screenshot || this == receipt;
 }
 
+/// Where the two parties discussed the deal. Most SafeDeal deals start in a
+/// DM, so the chat is often the only record of what was actually agreed.
+enum ChatPlatform {
+  whatsapp('WhatsApp'),
+  instagram('Instagram'),
+  tiktok('TikTok'),
+  facebook('Facebook / Messenger'),
+  telegram('Telegram'),
+  jiji('Jiji'),
+  x('X (Twitter)'),
+  sms('SMS'),
+  other('Somewhere else');
+
+  const ChatPlatform(this.label);
+  final String label;
+}
+
 /// A file that has been copied into app-private storage.
 ///
 /// Holds a path, never bytes. Evidence videos run to tens of megabytes and
@@ -61,8 +79,11 @@ class StoredFile {
     required this.sizeBytes,
     required this.mimeType,
     this.originalName,
+    this.remoteId,
   });
 
+  /// The local copy. After upload this is only a cache for thumbnails: the
+  /// OS may clear it, and the dispute team never sees it.
   final String path;
   final int sizeBytes;
   final String mimeType;
@@ -71,6 +92,21 @@ class StoredFile {
   /// never used to construct a path, because a filename from a content
   /// provider is attacker-controlled and may contain `../`.
   final String? originalName;
+
+  /// SafeDeal's server-side id for the uploaded copy. Null until uploaded.
+  /// The uploaded copy is the evidence; it is what the dispute team reviews,
+  /// and it survives the user losing or wiping their phone.
+  final String? remoteId;
+
+  bool get isUploaded => remoteId != null;
+
+  StoredFile uploadedAs(String id) => StoredFile(
+        path: path,
+        sizeBytes: sizeBytes,
+        mimeType: mimeType,
+        originalName: originalName,
+        remoteId: id,
+      );
 
   bool get isImage => mimeType.startsWith('image/');
   bool get isVideo => mimeType.startsWith('video/');
@@ -95,10 +131,14 @@ class Evidence {
     required this.submittedAt,
     this.file,
     this.note,
+    this.platform,
   });
 
   final String id;
   final EvidenceKind kind;
+
+  /// For chat evidence: where the conversation took place.
+  final ChatPlatform? platform;
 
   /// A one-line description. For a tracking number this *is* the number.
   final String label;

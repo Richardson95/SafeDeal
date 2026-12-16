@@ -63,32 +63,22 @@ class VerificationRejected extends AuthFailure {
   const VerificationRejected(super.message);
 }
 
-/// What a user submits to climb the KYC ladder.
+/// What a vendor submits to become BVN-verified.
 ///
-/// Deliberately holds *file references*, never the bytes and never the parsed
-/// document numbers. Identity documents leave this device for the verification
-/// provider and are not retained in app memory, in a model's `toString()`, or
-/// in a crash report.
+/// The selfie is matched against the photo held with the BVN, which proves the
+/// person is the BVN's owner and not someone holding a stolen number. The BVN
+/// goes straight to the verification provider: it is never stored on this
+/// device, and [toString] never prints it, so it cannot leak into a log or a
+/// crash report.
 class IdentitySubmission {
-  IdentitySubmission({
-    required this.documentType,
-    required this.documentImagePath,
-    required this.selfieImagePath,
-  });
+  IdentitySubmission({required this.bvn, required this.selfieImagePath});
 
-  final IdDocumentType documentType;
-  final String documentImagePath;
+  /// 11 digits.
+  final String bvn;
   final String selfieImagePath;
-}
 
-enum IdDocumentType {
-  nin('National ID (NIN)'),
-  driversLicence("Driver's licence"),
-  votersCard("Voter's card"),
-  passport('International passport');
-
-  const IdDocumentType(this.label);
-  final String label;
+  @override
+  String toString() => 'IdentitySubmission(bvn: •••••••••••, selfie: <file>)';
 }
 
 class BusinessSubmission {
@@ -203,4 +193,21 @@ abstract interface class AuthRepository {
   Future<void> submitBusinessVerification(BusinessSubmission submission);
 
   Future<void> updateProfile({String? fullName});
+
+  /// Permanently deletes the signed-in account, then signs out. Required by
+  /// both app stores.
+  ///
+  /// Asks for the password again, so a thief holding an unlocked phone cannot
+  /// do it. The server refuses while any deal is still open (money held, a
+  /// dispute running, or terms waiting); the app checks first and explains.
+  ///
+  /// Deleted: profile, login, phone and email, payout accounts, saved
+  /// settings. Kept, because Nigerian anti-money-laundering law requires
+  /// financial records for at least 5 years: completed deals, payments,
+  /// refunds, dispute decisions and identity-check results. Kept records are
+  /// not used for anything else and are deleted when the period ends.
+  ///
+  /// Throws [InvalidCredentials] (wrong password), [SessionExpired],
+  /// [NetworkFailure].
+  Future<void> deleteAccount({required String password});
 }

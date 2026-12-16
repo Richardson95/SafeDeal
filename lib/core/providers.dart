@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/fake/fake_auth_repository.dart';
 import '../data/fake/fake_escrow_repository.dart';
 import '../data/fake/fake_notification_repository.dart';
-import '../data/fake/fake_wallet_repository.dart';
+import '../data/fake/fake_payout_repository.dart';
 import '../domain/models/app_notification.dart';
 import '../domain/models/chat_message.dart';
 import '../domain/models/deal.dart';
@@ -13,15 +13,16 @@ import '../domain/models/dispute.dart';
 import '../domain/models/money.dart';
 import '../domain/models/payment_method.dart';
 import '../domain/models/sd_user.dart';
-import '../domain/models/wallet_transaction.dart';
+import '../domain/models/verification_level.dart';
 import '../domain/repositories/auth_repository.dart';
 import '../domain/repositories/escrow_repository.dart';
 import '../domain/repositories/notification_repository.dart';
-import '../domain/repositories/wallet_repository.dart';
+import '../domain/repositories/payout_repository.dart';
 import 'media/media_picker.dart';
 import 'security/biometric_gate.dart';
 import 'security/secure_store.dart';
 import 'storage/evidence_storage.dart';
+import 'storage/evidence_uploader.dart';
 
 /// The composition root.
 ///
@@ -79,7 +80,9 @@ final escrowRepositoryProvider = Provider<EscrowRepository>((ref) {
   // into it. A real backend derives this from the request's credentials and
   // never takes the client's word for it.
   ref.listen<SdUser?>(currentUserProvider, (_, user) {
-    repo.actingAsAgent = user?.canAdjudicate ?? false;
+    repo
+      ..actingAsAgent = user?.canAdjudicate ?? false
+      ..myLevel = user?.verification ?? VerificationLevel.unverified;
   }, fireImmediately: true);
 
   return repo;
@@ -89,12 +92,27 @@ final escrowRepositoryProvider = Provider<EscrowRepository>((ref) {
 final evidenceStorageProvider =
     Provider<EvidenceStorage>((ref) => LocalEvidenceStorage());
 
+/// Sends evidence to SafeDeal. See [EvidenceUploader].
+final evidenceUploaderProvider =
+    Provider<EvidenceUploader>((ref) => FakeEvidenceUploader());
+
 /// Camera, gallery and document pickers behind one interface.
 final mediaPickerProvider = Provider<MediaPicker>((ref) => MediaPicker());
 
-final walletRepositoryProvider = Provider<WalletRepository>((ref) {
-  final repo = FakeWalletRepository();
+final payoutRepositoryProvider = Provider<PayoutRepository>((ref) {
+  final repo = FakePayoutRepository();
   ref.onDispose(repo.dispose);
+
+  // As with escrow: the fake has no session, so mirror the signed-in user. A
+  // real backend takes the user and their verified name from the session.
+  ref.listen<SdUser?>(currentUserProvider, (_, user) {
+    repo
+      ..userId = user?.id
+      ..verifiedName = user?.fullName ?? ''
+      ..canReceivePayouts = user?.verification.canSell ?? false
+      ..publish();
+  }, fireImmediately: true);
+
   return repo;
 });
 
@@ -183,21 +201,19 @@ final escrowBalanceProvider = Provider<Money>((ref) {
       .fold(Money.zero, (sum, d) => sum + d.amountInEscrow);
 });
 
-// --- Wallet -----------------------------------------------------------------
-
-final availableBalanceProvider = StreamProvider<Money>(
-  (ref) => ref.watch(walletRepositoryProvider).availableBalance(),
-);
-
-final transactionsProvider = StreamProvider<List<WalletTransaction>>(
-  (ref) => ref.watch(walletRepositoryProvider).watchTransactions(),
-);
-
-final bankAccountsProvider = StreamProvider<List<BankAccount>>(
-  (ref) => ref.watch(walletRepositoryProvider).watchBankAccounts(),
-);
-
 // --- Notifications ----------------------------------------------------------
+
+// --- Payouts ----------------------------------------------------------------
+
+final payoutAccountsProvider = StreamProvider<List<BankAccount>>(
+  (ref) => ref.watch(payoutRepositoryProvider).watchAccounts(),
+);
+
+/// Where releases and refunds go. Null until the user adds an account.
+final defaultPayoutAccountProvider = Provider<BankAccount?>((ref) {
+  final accounts = ref.watch(payoutAccountsProvider).valueOrNull ?? const [];
+  return accounts.where((a) => a.isDefault).firstOrNull ?? accounts.firstOrNull;
+});
 
 final notificationsProvider = StreamProvider<List<AppNotification>>(
   (ref) => ref.watch(notificationRepositoryProvider).watchNotifications(),

@@ -14,19 +14,21 @@ enum VerificationLevel {
     requirement: 'Verify your phone and email to start transacting',
   ),
 
-  /// Phone + email confirmed.
+  /// Phone + email confirmed at sign-up. Enough to buy; buyers are never
+  /// asked to verify anything more for deals up to the limit.
   basic(
     tier: 1,
     title: 'Basic',
     requirement: 'Phone number and email address',
-    singleDealLimitMajor: 200000,
+    singleDealLimitMajor: 100000,
   ),
 
-  /// Government ID + liveness selfie. A real, named human.
+  /// BVN + liveness selfie matched to the BVN photo. A real, named human.
+  /// Required to sell: only verified vendors can be paid out.
   identity(
     tier: 2,
-    title: 'Identity verified',
-    requirement: 'Government ID and a selfie check',
+    title: 'BVN verified',
+    requirement: 'Your BVN and a selfie',
     singleDealLimitMajor: 2000000,
   ),
 
@@ -57,6 +59,9 @@ enum VerificationLevel {
       : Money.fromMajor(singleDealLimitMajor!);
 
   bool get canTransact => this != unverified;
+
+  /// Vendors must be BVN-verified to sell and to be paid out. Buyers need not.
+  bool get canSell => tier >= identity.tier;
 
   /// Whether this level is sufficient to open a deal of [amount].
   bool permits(Money amount) {

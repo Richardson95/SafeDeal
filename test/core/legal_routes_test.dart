@@ -18,7 +18,7 @@ void main() {
     });
 
     test('do not accidentally open the rest of the app', () {
-      expect(SdRoute.isPublic('/wallet'), isFalse);
+      expect(SdRoute.isPublic('/deals'), isFalse);
       expect(SdRoute.isPublic('/adjudication'), isFalse);
       expect(SdRoute.isPublic('/legalese'), isFalse);
       expect(SdRoute.isPublic('/deal/deal_1'), isFalse);

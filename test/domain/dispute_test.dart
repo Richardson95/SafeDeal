@@ -100,17 +100,9 @@ void main() {
   });
 
   group('payment channels', () {
-    test('only the wallet draws from the internal balance', () {
-      for (final ch in PaymentChannel.values) {
-        expect(ch.drawsFromWallet, ch == PaymentChannel.wallet);
-      }
-    });
-
-    test('wallet and bank transfer are free; card and USSD are not', () {
-      expect(PaymentChannel.wallet.hasProcessingFee, isFalse);
+    test('bank transfer is free; card is not', () {
       expect(PaymentChannel.bankTransfer.hasProcessingFee, isFalse);
       expect(PaymentChannel.card.hasProcessingFee, isTrue);
-      expect(PaymentChannel.ussd.hasProcessingFee, isTrue);
     });
 
     test('processing fee uses basis points, not floats', () {

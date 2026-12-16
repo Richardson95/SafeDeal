@@ -61,7 +61,7 @@ class FakeNotificationRepository implements NotificationRepository {
         title: 'Awaiting your payment',
         body:
             'Lagos Auto Hub Ltd accepted your terms on SD-9LM4TR. Deposit '
-            '₦4,845,000 to start the deal safely.',
+            '₦1,902,500 to start the deal safely.',
         createdAt: now.subtract(const Duration(hours: 5)),
         dealId: 'deal_3',
         dealReference: 'SD-9LM4TR',
@@ -91,7 +91,7 @@ class FakeNotificationRepository implements NotificationRepository {
         id: 'n5',
         kind: NotificationKind.money,
         title: 'Payment received',
-        body: '₦316,800 from SD-6RB3YF landed in your wallet.',
+        body: '₦318,250 from SD-6RB3YF was paid to your bank account.',
         createdAt: now.subtract(const Duration(days: 33)),
         read: true,
         dealId: 'deal_5',

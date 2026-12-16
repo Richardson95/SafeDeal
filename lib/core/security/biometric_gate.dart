@@ -4,7 +4,7 @@ import 'package:local_auth/local_auth.dart';
 
 /// Outcome of an unlock attempt. Callers must handle each case explicitly —
 /// "did it work" is not a rich enough question when the answer decides whether
-/// somebody sees a wallet balance.
+/// somebody sees an escrow balance.
 enum UnlockResult {
   /// Identity confirmed.
   success,

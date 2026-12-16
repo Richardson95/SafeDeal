@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../../core/utils/formatters.dart';
 import '../../domain/models/chat_message.dart';
 import '../../domain/models/deal.dart';
 import '../../domain/models/deal_event.dart';
 import '../../domain/models/deal_status.dart';
 import '../../domain/models/dispute.dart';
+import '../../domain/models/fees.dart';
 import '../../domain/models/money.dart';
 import '../../domain/models/payment_method.dart';
 import '../../domain/models/trust_score.dart';
@@ -130,12 +132,15 @@ class FakeEscrowRepository implements EscrowRepository {
   Future<Deal> createDeal(DealDraft draft) async {
     await Future<void>.delayed(latency);
 
-    // Mirrors the server-side check. Enforced again here so the fake can't be
+    // Mirrors the server-side checks. Enforced again here so the fake can't be
     // used to build a UI that assumes limits don't exist.
-    const level = VerificationLevel.identity;
-    if (!level.permits(draft.amount)) {
-      throw LimitExceeded(level.singleDealLimit!);
+    if (!draft.currentUserIsBuyer && !myLevel.canSell) {
+      throw const SellerNotVerified();
     }
+    if (draft.amount < FeeSchedule.minimumDeal) {
+      throw BelowMinimumDeal(FeeSchedule.minimumDeal);
+    }
+    _checkLimit(draft.amount);
 
     final me = _self();
     final them = DealParty(
@@ -198,7 +203,23 @@ class FakeEscrowRepository implements EscrowRepository {
   @override
   Future<Deal> advance(String dealId, DealStatus next) async {
     await Future<void>.delayed(latency);
+
+    // Accepting is when a seller commits to a deal someone else created.
+    final deal = _deals.where((d) => d.id == dealId).firstOrNull;
+    if (deal != null &&
+        next == DealStatus.awaitingFunding &&
+        !deal.currentUserIsBuyer &&
+        !myLevel.canSell) {
+      throw const SellerNotVerified();
+    }
+
     return _advanceNow(dealId, next);
+  }
+
+  void _checkLimit(Money amount) {
+    if (!myLevel.permits(amount)) {
+      throw LimitExceeded(myLevel.singleDealLimit ?? Money.zero);
+    }
   }
 
   /// The transition itself, without simulated latency. Shared by [advance],
@@ -264,18 +285,72 @@ class FakeEscrowRepository implements EscrowRepository {
     // funding screen's loading state gets designed rather than discovered.
     await Future<void>.delayed(latency * 2);
 
-    final i = _deals.indexWhere((d) => d.id == dealId);
-    if (i == -1) throw const DealNotFound('unknown');
-    final deal = _deals[i];
-
-    if (channel.drawsFromWallet) {
-      final available = Money.fromMajor(184500);
-      if (deal.buyerPays > available) {
-        throw InsufficientFunds(deal.buyerPays - available);
-      }
-    }
+    final deal = _deals.where((d) => d.id == dealId).firstOrNull;
+    if (deal == null) throw const DealNotFound('unknown');
+    // A buyer joining a seller's deal meets the limit here, not at creation.
+    _checkLimit(deal.amount);
 
     return _advanceNow(dealId, DealStatus.funded);
+  }
+
+  @override
+  Future<Deal> reportLateDelivery(String dealId) async {
+    await Future<void>.delayed(latency);
+    final i = _deals.indexWhere((d) => d.id == dealId);
+    if (i == -1) throw const DealNotFound('unknown');
+
+    final now = DateTime.now();
+    final deal = _deals[i];
+    if (!deal.canReportLateDelivery(now)) {
+      throw const IllegalTransition(
+        'You can report a late delivery once the delivery date has passed '
+        'and the item has not been marked delivered.',
+      );
+    }
+
+    final reported = deal.copyWith(lateDeliveryReportedAt: now);
+    _deals = [..._deals]..[i] = reported;
+    _publishDeals();
+
+    _appendEvent(
+      dealId,
+      DealEvent(
+        id: _id('evt'),
+        type: DealEventType.lateDeliveryReported,
+        at: now,
+        actorName: _me,
+        detail: 'Refund due ${Fmt.absolute(reported.lateRefundDueAt!)} if '
+            'not delivered by then.',
+      ),
+    );
+    _appendSystemMessage(
+      dealId,
+      'The buyer reported that delivery is late. If it is not delivered by '
+      '${Fmt.absolute(reported.lateRefundDueAt!)}, SafeDeal will refund the '
+      'buyer.',
+    );
+    return reported;
+  }
+
+  @override
+  Future<Deal> refundLateDelivery(String dealId) async {
+    await Future<void>.delayed(latency);
+    if (!actingAsAgent) {
+      throw const NotAuthorisedToAdjudicate(
+        'Only SafeDeal staff can refund a late delivery.',
+      );
+    }
+
+    final deal = _deals.where((d) => d.id == dealId).firstOrNull;
+    if (deal == null) throw const DealNotFound('unknown');
+    if (!deal.isLateRefundDue(DateTime.now())) {
+      throw const IllegalTransition(
+        'This refund is not due: the buyer must report the late delivery, and '
+        '48 hours must pass after the delivery date with nothing delivered.',
+      );
+    }
+
+    return _advanceNow(dealId, DealStatus.refunded, actor: _agentName);
   }
 
   @override
@@ -347,6 +422,13 @@ class FakeEscrowRepository implements EscrowRepository {
       );
     }
 
+    final file = draft.file;
+    if (file != null && !file.isUploaded) {
+      throw const DisputeNotAllowed(
+        'That file has not finished uploading. Try attaching it again.',
+      );
+    }
+
     final deal = _deals.firstWhere((d) => d.id == dealId);
     final evidence = Evidence(
       id: _id('ev'),
@@ -357,6 +439,7 @@ class FakeEscrowRepository implements EscrowRepository {
       submittedAt: DateTime.now(),
       file: draft.file,
       note: draft.note,
+      platform: draft.platform,
     );
 
     final updated = dispute.copyWith(
@@ -450,6 +533,9 @@ class FakeEscrowRepository implements EscrowRepository {
   /// implementation reads the role from the session, and the server checks it
   /// again before moving a single kobo.
   bool actingAsAgent = false;
+
+  /// The signed-in user's verification level, mirrored like [actingAsAgent].
+  VerificationLevel myLevel = VerificationLevel.identity;
 
   @override
   Stream<List<Dispute>> watchAdjudicationQueue() async* {
@@ -655,7 +741,7 @@ class FakeEscrowRepository implements EscrowRepository {
             'Registered, first body. Release contingent on the mechanic report '
             'from AutoCheck Lagos.',
         category: DealCategory.vehicle,
-        amount: Money.fromMajor(4750000),
+        amount: Money.fromMajor(1900000),
         status: DealStatus.awaitingFunding,
         buyer: me,
         seller: _party(
@@ -695,7 +781,7 @@ class FakeEscrowRepository implements EscrowRepository {
         reference: 'SD-6RB3YF',
         title: 'Landing page + checkout build',
         description: 'Next.js marketing site with Paystack checkout.',
-        category: DealCategory.digitalProduct,
+        category: DealCategory.freelanceService,
         amount: Money.fromMajor(320000),
         status: DealStatus.completed,
         buyer: _party('Tunde Bakare', deals: 31, ageDays: 500),
@@ -708,12 +794,12 @@ class FakeEscrowRepository implements EscrowRepository {
       Deal(
         id: 'deal_6',
         reference: 'SD-8NC5JQ',
-        title: '2-bedroom flat — Lekki Phase 1 (annual rent)',
+        title: 'Mini flat — Yaba (annual rent)',
         description:
             'Rent held in escrow until the tenancy agreement is signed and '
             'keys are handed over.',
         category: DealCategory.realEstate,
-        amount: Money.fromMajor(3200000),
+        amount: Money.fromMajor(1800000),
         status: DealStatus.pendingAcceptance,
         buyer: me,
         seller: _party(
@@ -724,6 +810,31 @@ class FakeEscrowRepository implements EscrowRepository {
         ),
         currentUserIsBuyer: true,
         createdAt: now.subtract(const Duration(hours: 2)),
+      ),
+      // Late: the delivery date passed yesterday and nothing has arrived, so
+      // the buyer can report it and watch the 48-hour refund countdown.
+      Deal(
+        id: 'deal_7',
+        reference: 'SD-3PV8KW',
+        title: 'Ankara fabric — 6 yards x 4',
+        description:
+            'Four 6-yard bundles of Ankara print fabric, as shown in the '
+            'Instagram post. Delivery to Surulere by dispatch rider.',
+        category: DealCategory.physicalGoods,
+        amount: Money.fromMajor(48000),
+        status: DealStatus.funded,
+        buyer: me,
+        seller: _party(
+          'Zainab Fabrics',
+          deals: 6,
+          ageDays: 120,
+          level: VerificationLevel.identity,
+        ),
+        currentUserIsBuyer: true,
+        feePayer: FeePayer.split,
+        createdAt: now.subtract(const Duration(days: 5)),
+        fundedAt: now.subtract(const Duration(days: 5)),
+        deliveryDeadline: now.subtract(const Duration(hours: 20)),
       ),
     ];
   }
@@ -840,6 +951,15 @@ class FakeEscrowRepository implements EscrowRepository {
               id: 'ev_2',
               kind: EvidenceKind.screenshot,
               label: 'Original listing stating 512GB',
+              submittedBy: _me,
+              submittedByIsBuyer: true,
+              submittedAt: d.deliveredAt!.add(const Duration(hours: 5)),
+            ),
+            Evidence(
+              id: 'ev_2b',
+              kind: EvidenceKind.chat,
+              platform: ChatPlatform.whatsapp,
+              label: 'Seller confirming "512GB, brand new"',
               submittedBy: _me,
               submittedByIsBuyer: true,
               submittedAt: d.deliveredAt!.add(const Duration(hours: 5)),

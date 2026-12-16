@@ -10,7 +10,7 @@
 	     the first Face ID call if this key is absent, so it is mandatory, not
 	     cosmetic. Phrased around the user's money, not our feature name. -->
 	<key>NSFaceIDUsageDescription</key>
-	<string>SafeDeal uses Face ID to make sure only you can open your wallet and release payments.</string>
+	<string>SafeDeal uses Face ID to make sure only you can open SafeDeal and release payments.</string>
 	<!-- Evidence capture. iOS terminates the app on first use if any of these
 	     keys is missing. Each says what the access is *for* — App Review
 	     rejects generic strings, and so, rightly, do users. -->

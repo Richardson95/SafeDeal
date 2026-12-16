@@ -16,7 +16,6 @@ extension _CategoryIcon on DealCategory {
         DealCategory.freelanceService => Icons.design_services_rounded,
         DealCategory.vehicle => Icons.directions_car_rounded,
         DealCategory.realEstate => Icons.apartment_rounded,
-        DealCategory.digitalProduct => Icons.cloud_download_rounded,
         DealCategory.construction => Icons.construction_rounded,
         DealCategory.other => Icons.handshake_rounded,
       };

@@ -4,20 +4,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/providers.dart';
 import '../../core/storage/evidence_storage.dart';
+import '../../core/storage/evidence_uploader.dart';
 import '../../design_system/design_system.dart';
 import '../../domain/models/dispute.dart';
 import '../../domain/repositories/escrow_repository.dart';
 
-/// Picks a file, validates it, copies it into private storage, and hands back
-/// an [EvidenceDraft] ready to submit.
+/// Picks evidence, validates it, uploads it to SafeDeal, and hands back
+/// [EvidenceDraft]s ready to submit.
 ///
-/// Returns null if the user backed out — which is not an error and must not
-/// raise a snackbar. Every other failure surfaces a specific message; "Upload
-/// failed" tells a user nothing they can act on.
+/// Every file is uploaded here, at attach time, so a dispute never depends on
+/// a copy that lives only on the user's phone (see [EvidenceUploader]).
+///
+/// Returns an empty list if the user backed out — which is not an error and
+/// must not raise a snackbar. Every other failure surfaces a specific message.
 class EvidencePicker {
   const EvidencePicker._();
 
-  static Future<EvidenceDraft?> show(BuildContext context, WidgetRef ref) async {
+  static Future<List<EvidenceDraft>> show(
+    BuildContext context,
+    WidgetRef ref, {
+    required String dealId,
+  }) async {
     final source = await showModalBottomSheet<_Source>(
       context: context,
       // Six options plus a header exceed the default sheet height on a short
@@ -26,51 +33,100 @@ class EvidencePicker {
       isScrollControlled: true,
       builder: (context) => const _SourceSheet(),
     );
-    if (source == null || !context.mounted) return null;
+    if (source == null || !context.mounted) return const [];
 
     if (source == _Source.trackingNumber) {
-      return _askForTrackingNumber(context);
+      final draft = await _askForTrackingNumber(context);
+      return [?draft];
+    }
+
+    // Chats: ask where the conversation happened before opening the picker,
+    // so the agent always knows which app a screenshot came from.
+    ChatPlatform? platform;
+    if (source == _Source.chatScreenshots || source == _Source.chatExport) {
+      platform = await _askForPlatform(context);
+      if (platform == null || !context.mounted) return const [];
     }
 
     final picker = ref.read(mediaPickerProvider);
     final storage = ref.read(evidenceStorageProvider);
+    final uploader = ref.read(evidenceUploaderProvider);
 
-    final PickedMedia picked;
+    final List<PickedMedia> picked;
     try {
-      picked = await switch (source) {
-        _Source.camera => picker.photoFromCamera(),
-        _Source.gallery => picker.photoFromGallery(),
-        _Source.recordVideo => picker.videoFromCamera(),
-        _Source.chooseVideo => picker.videoFromGallery(),
-        _Source.document => picker.document(),
+      picked = switch (source) {
+        _Source.chatScreenshots => await picker.photosFromGallery(),
+        _Source.chatExport => [await picker.chatExport()],
+        _Source.receipt => [await picker.receipt()],
+        _Source.camera => [await picker.photoFromCamera()],
+        _Source.gallery => [await picker.photoFromGallery()],
+        _Source.recordVideo => [await picker.videoFromCamera()],
+        _Source.chooseVideo => [await picker.videoFromGallery()],
+        _Source.document => [await picker.document()],
         _Source.trackingNumber => throw StateError('handled above'),
       };
     } on PickFailure catch (e) {
-      if (!context.mounted) return null;
+      if (!context.mounted) return const [];
       // Cancelling is a decision, not a failure. Saying "no file was chosen"
       // to someone who just pressed Back is nagging.
       if (e is! PickCancelled) SdSnack.error(context, e.message);
-      return null;
+      return const [];
     }
 
-    if (!context.mounted) return null;
+    if (!context.mounted) return const [];
 
-    // Copying a 25MB video takes a moment on a cheap phone.
     final progress = _showProgress(context);
+    final drafts = <EvidenceDraft>[];
+    final kept = <StoredFile>[];
     try {
-      final stored = await storage.store(picked.path, originalName: picked.name);
-      progress.close();
-      if (!context.mounted) return null;
+      for (var i = 0; i < picked.length; i++) {
+        final p = picked[i];
+        final prefix =
+            picked.length > 1 ? 'Uploading ${i + 1} of ${picked.length}' : 'Uploading';
+        progress.update('$prefix…', 0);
 
-      final kind = _kindFor(source, stored);
-      return EvidenceDraft(
-        kind: kind,
-        label: _labelFor(source, kind, picked),
-        file: stored,
-      );
+        final stored = await storage.store(p.path, originalName: p.name);
+        kept.add(stored);
+        final uploaded = await uploader.upload(
+          stored,
+          dealId: dealId,
+          onProgress: (v) => progress.update('$prefix…', v),
+        );
+
+        final kind = _kindFor(source, uploaded);
+        drafts.add(
+          EvidenceDraft(
+            kind: kind,
+            label: _labelFor(
+              source,
+              kind,
+              p,
+              platform: platform,
+              index: i,
+              count: picked.length,
+            ),
+            file: uploaded,
+            platform: platform,
+          ),
+        );
+      }
+      progress.close();
+      return drafts;
+    } on UploadFailed catch (e) {
+      progress.close();
+      // All or nothing: half a chat is worse than none, because it reads as
+      // the whole story.
+      for (final f in kept) {
+        storage.delete(f);
+      }
+      if (context.mounted) SdSnack.error(context, e.message);
+      return const [];
     } on StorageFailure catch (e) {
       progress.close();
-      if (!context.mounted) return null;
+      for (final f in kept) {
+        storage.delete(f);
+      }
+      if (!context.mounted) return const [];
 
       switch (e) {
         case FileTooLarge(:final limitBytes):
@@ -89,9 +145,62 @@ class EvidencePicker {
         case StorageUnavailable():
           SdSnack.error(context, e.message);
       }
-      return null;
+      return const [];
     }
   }
+
+  static Future<ChatPlatform?> _askForPlatform(BuildContext context) =>
+      showModalBottomSheet<ChatPlatform>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) {
+          final c = context.colors;
+          return SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Gap.xl,
+                      Gap.md,
+                      Gap.xl,
+                      Gap.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Where did you discuss the deal?',
+                          style: SdType.titleLarge.copyWith(
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        Gap.h4,
+                        Text(
+                          'Show the other person\'s name or handle and the '
+                          'dates in your screenshots.',
+                          style: SdType.bodySmall.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final p in ChatPlatform.values)
+                    SdTile(
+                      title: p.label,
+                      icon: Icons.forum_outlined,
+                      onTap: () => Navigator.of(context).pop(p),
+                    ),
+                  Gap.h16,
+                ],
+              ),
+            ),
+          );
+        },
+      );
 
   /// What a human should see in the evidence list.
   ///
@@ -99,8 +208,21 @@ class EvidencePicker {
   /// evidence ("GTBank statement June.pdf"). A camera capture does not:
   /// image_picker hands back `scaled_cad6fa38-0216-….jpg`, which tells a
   /// dispute agent nothing and looks like a leak of our internals.
-  static String _labelFor(_Source source, EvidenceKind kind, PickedMedia p) {
-    if (source == _Source.document) {
+  static String _labelFor(
+    _Source source,
+    EvidenceKind kind,
+    PickedMedia p, {
+    ChatPlatform? platform,
+    int index = 0,
+    int count = 1,
+  }) {
+    if (platform != null) {
+      final what = source == _Source.chatExport ? 'exported chat' : 'chat';
+      return count > 1
+          ? '${platform.label} $what (${index + 1} of $count)'
+          : '${platform.label} $what';
+    }
+    if (source == _Source.document || source == _Source.receipt) {
       final name = p.name;
       if (name != null && name.trim().isNotEmpty) return name;
     }
@@ -111,6 +233,10 @@ class EvidencePicker {
   /// pressed: a user who taps "Document" and picks a JPEG should still get a
   /// thumbnail.
   static EvidenceKind _kindFor(_Source source, StoredFile file) {
+    if (source == _Source.chatScreenshots || source == _Source.chatExport) {
+      return EvidenceKind.chat;
+    }
+    if (source == _Source.receipt) return EvidenceKind.receipt;
     if (file.isVideo) return EvidenceKind.video;
     if (file.isImage) {
       return source == _Source.gallery
@@ -121,6 +247,7 @@ class EvidencePicker {
   }
 
   static _ProgressHandle _showProgress(BuildContext context) {
+    final status = ValueNotifier<(String, double)>(('Uploading…', 0));
     final entry = OverlayEntry(
       builder: (context) => ColoredBox(
         color: context.colors.scrim,
@@ -134,15 +261,33 @@ class EvidencePicker {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(
-                  valueColor:
-                      AlwaysStoppedAnimation(context.colors.primaryEmphasis),
-                ),
-                Gap.h16,
-                Text(
-                  'Attaching…',
-                  style: SdType.bodyMedium
-                      .copyWith(color: context.colors.textSecondary),
+                ValueListenableBuilder<(String, double)>(
+                  valueListenable: status,
+                  builder: (context, s, _) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 200,
+                        child: LinearProgressIndicator(
+                          value: s.$2 == 0 ? null : s.$2,
+                          color: context.colors.primaryEmphasis,
+                        ),
+                      ),
+                      Gap.h16,
+                      Text(
+                        s.$1,
+                        style: SdType.bodyMedium
+                            .copyWith(color: context.colors.textSecondary),
+                      ),
+                      Gap.h4,
+                      Text(
+                        'Saved to SafeDeal, so it is safe even if you lose '
+                        'your phone.',
+                        style: SdType.bodySmall
+                            .copyWith(color: context.colors.textTertiary),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -151,7 +296,7 @@ class EvidencePicker {
       ),
     );
     Overlay.of(context).insert(entry);
-    return _ProgressHandle(entry);
+    return _ProgressHandle(entry, status);
   }
 
   static Future<EvidenceDraft?> _askForTrackingNumber(
@@ -212,18 +357,27 @@ class EvidencePicker {
 }
 
 class _ProgressHandle {
-  _ProgressHandle(this._entry);
+  _ProgressHandle(this._entry, this._status);
   final OverlayEntry _entry;
+  final ValueNotifier<(String, double)> _status;
   bool _closed = false;
+
+  void update(String label, double progress) {
+    if (!_closed) _status.value = (label, progress);
+  }
 
   void close() {
     if (_closed) return;
     _closed = true;
     _entry.remove();
+    _status.dispose();
   }
 }
 
 enum _Source {
+  chatScreenshots('Chat screenshots', Icons.forum_rounded),
+  chatExport('Exported chat (WhatsApp, Telegram)', Icons.text_snippet_rounded),
+  receipt('Receipt or bank alert', Icons.receipt_long_rounded),
   camera('Take a photo', Icons.photo_camera_rounded),
   gallery('Choose a photo', Icons.photo_library_rounded),
   recordVideo('Record a video', Icons.videocam_rounded),
@@ -259,7 +413,8 @@ class _SourceSheet extends StatelessWidget {
                   ),
                   Gap.h4,
                   Text(
-                    'Photos, video, receipts or a courier reference.',
+                    'Chats, receipts, photos, video or a courier reference. '
+                    'Everything is saved to SafeDeal for the dispute team.',
                     style: SdType.bodySmall.copyWith(color: c.textSecondary),
                   ),
                 ],

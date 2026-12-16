@@ -16,6 +16,7 @@ extension _EventVisuals on DealEventType {
         DealEventType.declined => Icons.cancel_rounded,
         DealEventType.funded => Icons.lock_rounded,
         DealEventType.delivered => Icons.local_shipping_rounded,
+        DealEventType.lateDeliveryReported => Icons.schedule_rounded,
         DealEventType.confirmed => Icons.task_alt_rounded,
         DealEventType.released => Icons.check_circle_rounded,
         DealEventType.disputeOpened => Icons.gavel_rounded,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,6 +55,8 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
       icon: Icons.handshake_rounded,
       details: [
         ('Deal', deal.reference),
+        ('SafeDeal fee', deal.fullFee.formatTidy()),
+        ('Who pays it', deal.feePayer.label),
         ("You'll receive", deal.sellerReceives.formatTidy()),
       ],
     );
@@ -210,6 +214,9 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
             deal: deal,
             busy: _busy,
             onAccept: () => _accept(deal),
+            canSell:
+                ref.watch(currentUserProvider)?.verification.canSell ?? false,
+            onVerify: () => context.push(SdRoute.verification.path),
             onDecline: () => _decline(deal),
             onFund: () => context.push(SdRoute.fundDeal.forDeal(deal.id)),
             onMarkDelivered: () => _markDelivered(deal),
@@ -233,6 +240,14 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final eventsAsync = ref.watch(dealEventsProvider(deal.id));
+    // Null while loading, so the reminder never flashes up before we know.
+    final payoutAccounts = ref.watch(payoutAccountsProvider).valueOrNull;
+    // Vendors only: a buyer's refund goes back to the account they paid from.
+    final needsPayoutAccount =
+        !deal.currentUserIsBuyer &&
+        payoutAccounts != null &&
+        payoutAccounts.isEmpty &&
+        deal.status.isActionable;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xxxl),
@@ -287,6 +302,36 @@ class _Body extends ConsumerWidget {
                     'do nothing, ${deal.sellerReceives.formatTidy()} is '
                     'released to you automatically.',
                   ),
+          ),
+
+        // Late-delivery protection. Shown while money is held and a delivery
+        // date was agreed.
+        if (deal.status == DealStatus.funded && deal.deliveryDeadline != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Gap.md),
+            child: _LateDeliveryCard(deal: deal),
+          ),
+
+        if (needsPayoutAccount)
+          Padding(
+            padding: const EdgeInsets.only(top: Gap.md),
+            child: SdBanner(
+              title: 'Add a payout account',
+              message:
+                  'When this deal completes, SafeDeal pays you straight '
+                  'into your bank account. Add one now so your payment is not '
+                  'delayed.',
+              icon: Icons.account_balance_rounded,
+              background: c.warningSubtle,
+              foreground: c.onWarningSubtle,
+              borderColor: c.warningBorder,
+              action: SdButton(
+                label: 'Add bank account',
+                size: SdButtonSize.small,
+                fullWidth: false,
+                onPressed: () => context.push(SdRoute.payoutAccounts.path),
+              ),
+            ),
           ),
 
         Gap.h24,
@@ -493,8 +538,14 @@ class _MoneyBreakdown extends StatelessWidget {
           _MoneyRow(label: 'Deal amount', value: deal.amount.formatTidy()),
           Gap.h12,
           _MoneyRow(
-            label: 'Platform fee (2%) · ${deal.feePayer.label.toLowerCase()}',
-            value: deal.platformFee.formatTidy(),
+            label: 'SafeDeal fee · ${deal.feePayer.label.toLowerCase()}',
+            value: deal.fullFee.formatTidy(),
+            muted: true,
+          ),
+          Gap.h8,
+          _MoneyRow(
+            label: 'Your share',
+            value: (buyer ? deal.buyerFee : deal.sellerFee).formatTidy(),
             muted: true,
           ),
           Gap.h12,
@@ -618,6 +669,8 @@ class _ActionBar extends StatelessWidget {
     required this.deal,
     required this.busy,
     required this.onAccept,
+    required this.canSell,
+    required this.onVerify,
     required this.onDecline,
     required this.onFund,
     required this.onMarkDelivered,
@@ -628,6 +681,10 @@ class _ActionBar extends StatelessWidget {
   final Deal deal;
   final bool busy;
   final VoidCallback onAccept;
+
+  /// Whether the signed-in user is BVN-verified, and so allowed to sell.
+  final bool canSell;
+  final VoidCallback onVerify;
   final VoidCallback onDecline;
   final VoidCallback onFund;
   final VoidCallback onMarkDelivered;
@@ -644,7 +701,25 @@ class _ActionBar extends StatelessWidget {
     switch (deal.status) {
       case DealStatus.pendingAcceptance:
         // Only the receiving party can accept. The creator can only wait.
-        if (!buyer) {
+        if (!buyer && !canSell) {
+          children.addAll([
+            const _WaitingNote(
+              text: 'Verify with your BVN to accept this deal and get paid.',
+            ),
+            Gap.h8,
+            SdButton(
+              label: 'Verify with BVN',
+              icon: Icons.verified_user_outlined,
+              onPressed: onVerify,
+            ),
+            Gap.h8,
+            SdButton(
+              label: 'Decline',
+              variant: SdButtonVariant.ghost,
+              onPressed: onDecline,
+            ),
+          ]);
+        } else if (!buyer) {
           children.addAll([
             SdButton(label: 'Accept terms', onPressed: onAccept, isLoading: busy),
             Gap.h8,
@@ -790,6 +865,148 @@ class _WaitingNote extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The late-delivery line, with its countdown.
+///
+/// For the buyer:
+///   1. Before the delivery date: a plain promise of the 48-hour rule.
+///   2. After it, not yet reported: a link to tell SafeDeal the vendor is late.
+///   3. Reported: a live countdown to the refund date (delivery date + 48h).
+///   4. Countdown finished: the refund is with SafeDeal. An admin presses the
+///      refund button; see `EscrowRepository.refundLateDelivery` (ADMIN PANEL).
+///
+/// The seller sees the same clock from their side, as a warning.
+class _LateDeliveryCard extends ConsumerStatefulWidget {
+  const _LateDeliveryCard({required this.deal});
+
+  final Deal deal;
+
+  @override
+  ConsumerState<_LateDeliveryCard> createState() => _LateDeliveryCardState();
+}
+
+class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
+  Timer? _tick;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Minute precision is all the countdown shows; ticking faster wastes
+    // battery on a screen people leave open.
+    _tick = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _report() async {
+    final deal = widget.deal;
+    final ok = await SdConfirmSheet.show(
+      context,
+      title: 'Tell SafeDeal the vendor is late?',
+      message: 'We will let ${deal.seller.displayName} know. If the item is '
+          'still not delivered by ${Fmt.absolute(deal.lateRefundDueAt!)}, '
+          'SafeDeal will refund you to the account you paid from.',
+      confirmLabel: 'Report late delivery',
+      icon: Icons.schedule_rounded,
+    );
+    if (!ok) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(escrowRepositoryProvider).reportLateDelivery(deal.id);
+      if (mounted) SdSnack.success(context, 'Reported. The countdown has started.');
+    } on EscrowFailure catch (e) {
+      if (mounted) SdSnack.error(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final deal = widget.deal;
+    final now = DateTime.now();
+    final due = deal.lateRefundDueAt!;
+    final reported = deal.lateDeliveryReportedAt != null;
+
+    if (!deal.currentUserIsBuyer) {
+      if (!deal.isOverdue(now)) return const SizedBox.shrink();
+      return SdBanner.warning(
+        context,
+        reported
+            ? 'The buyer has reported this delivery as late. Deliver and mark '
+                'it delivered before ${Fmt.absolute(due)}, or the buyer may be '
+                'refunded.'
+            : 'The delivery date was ${Fmt.absolute(deal.deliveryDeadline!)}. '
+                'Deliver as soon as you can and mark it delivered.',
+        title: 'Delivery is late',
+      );
+    }
+
+    // 1. Not late yet.
+    if (!deal.isOverdue(now)) {
+      return SdBanner.escrow(
+        context,
+        'Delivery is due ${Fmt.absolute(deal.deliveryDeadline!)}. If it has '
+        'not arrived 48 hours after that, you can be refunded.',
+      );
+    }
+
+    // 4. Refund due: waiting for an admin to press the refund button.
+    if (deal.isLateRefundDue(now)) {
+      return SdBanner.warning(
+        context,
+        'The 48 hours have passed with no delivery. SafeDeal is refunding '
+        '${deal.buyerPays.formatTidy()} to the account you paid from.',
+        title: 'Refund on its way',
+      );
+    }
+
+    // 3. Reported: count down to the refund.
+    if (reported) {
+      return SdBanner(
+        title: 'Refund in ${Fmt.countdown(due.difference(now))}',
+        message: 'You reported that the vendor is late. If it is not '
+            'delivered by ${Fmt.absolute(due)}, SafeDeal will refund you.',
+        icon: Icons.hourglass_bottom_rounded,
+        background: c.warningSubtle,
+        foreground: c.onWarningSubtle,
+        borderColor: c.warningBorder,
+      );
+    }
+
+    // 2. Late, not reported yet: the link.
+    return SdBanner(
+      title: 'The vendor is late',
+      message: now.isBefore(due)
+          ? 'Delivery was due ${Fmt.absolute(deal.deliveryDeadline!)}. If it '
+              'has not arrived by ${Fmt.absolute(due)}, you can be refunded '
+              '(${Fmt.countdown(due.difference(now))} from now).'
+          : 'Delivery was due ${Fmt.absolute(deal.deliveryDeadline!)}, more '
+              'than 48 hours ago. Report it and SafeDeal will refund you.',
+      icon: Icons.schedule_rounded,
+      background: c.warningSubtle,
+      foreground: c.onWarningSubtle,
+      borderColor: c.warningBorder,
+      action: SdButton(
+        label: 'Tell SafeDeal the vendor is late',
+        size: SdButtonSize.small,
+        fullWidth: false,
+        isLoading: _busy,
+        onPressed: _report,
+      ),
     );
   }
 }

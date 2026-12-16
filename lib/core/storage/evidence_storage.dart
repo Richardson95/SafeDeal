@@ -51,6 +51,11 @@ abstract interface class EvidenceStorage {
   static const videoExtensions = {'mp4', 'mov', 'm4v', '3gp'};
   static const documentExtensions = {'pdf', 'doc', 'docx'};
 
+  /// Exported chats: WhatsApp's "Export chat" (without media) and Telegram's
+  /// plain-text export. Zips are refused: an agent should never have to open
+  /// an archive a stranger built.
+  static const chatExportExtensions = {'txt'};
+
   /// Copy [sourcePath] into private storage.
   ///
   /// Throws [FileTooLarge], [UnsupportedFileType], [StorageUnavailable].
@@ -62,6 +67,10 @@ abstract interface class EvidenceStorage {
 
   /// Total bytes SafeDeal is holding. Shown in settings.
   Future<int> usedBytes();
+
+  /// Removes every locally cached evidence file. Used when the account is
+  /// deleted. The uploaded copies are unaffected; see `EvidenceUploader`.
+  Future<void> clearAll();
 }
 
 class LocalEvidenceStorage implements EvidenceStorage {
@@ -97,6 +106,7 @@ class LocalEvidenceStorage implements EvidenceStorage {
         'mov' => 'video/quicktime',
         '3gp' => 'video/3gpp',
         'pdf' => 'application/pdf',
+        'txt' => 'text/plain',
         'doc' => 'application/msword',
         'docx' =>
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -121,6 +131,7 @@ class LocalEvidenceStorage implements EvidenceStorage {
       ...EvidenceStorage.imageExtensions,
       ...EvidenceStorage.videoExtensions,
       ...EvidenceStorage.documentExtensions,
+      ...EvidenceStorage.chatExportExtensions,
     };
     if (!allowed.contains(extension)) throw UnsupportedFileType(extension);
 
@@ -159,6 +170,17 @@ class LocalEvidenceStorage implements EvidenceStorage {
       } on FileSystemException {
         // A file we cannot delete is not worth failing a user action over.
       }
+    }
+  }
+
+  @override
+  Future<void> clearAll() async {
+    try {
+      final dir = await _dir();
+      if (dir.existsSync()) await dir.delete(recursive: true);
+    } on Object {
+      // Best effort: a file the OS will not let us delete is not worth
+      // failing an account deletion over.
     }
   }
 

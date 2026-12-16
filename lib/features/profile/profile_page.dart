@@ -21,6 +21,7 @@ class ProfilePage extends ConsumerWidget {
     final c = context.colors;
     final user = ref.watch(currentUserProvider);
     final deals = ref.watch(dealsProvider).valueOrNull ?? const [];
+    final payout = ref.watch(defaultPayoutAccountProvider);
 
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -207,6 +208,16 @@ class ProfilePage extends ConsumerWidget {
                   icon: Icons.verified_user_outlined,
                   value: user.verification.title,
                   onTap: () => context.push(SdRoute.verification.path),
+                ),
+                SdTile(
+                  title: 'Payout account',
+                  icon: Icons.account_balance_rounded,
+                  value: payout != null
+                      ? '${payout.bankName} ${payout.masked}'
+                      : user.verification.canSell
+                      ? 'Not added'
+                      : 'For sellers',
+                  onTap: () => context.push(SdRoute.payoutAccounts.path),
                 ),
                 SdTile(
                   title: 'Transaction limit',

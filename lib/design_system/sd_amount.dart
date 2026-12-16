@@ -65,14 +65,12 @@ class SdAmount extends StatelessWidget {
 
 /// The dashboard hero: navy gradient, escrow balance foremost.
 ///
-/// Escrow balance is the headline, not the wallet balance. The number a user
-/// opens this app to check is "how much of my money is currently protected" —
-/// the spendable balance is secondary, and putting it first would make SafeDeal
-/// look like a bank account rather than a guarantee.
+/// There is no spendable balance to show: SafeDeal keeps no wallet. The number
+/// a user opens this app to check is "how much of my money is currently
+/// protected", and that is the only money SafeDeal ever holds.
 class SdBalanceCard extends StatelessWidget {
   const SdBalanceCard({
     required this.escrowBalance,
-    required this.availableBalance,
     required this.dealsHoldingFunds,
     required this.activeDeals,
     required this.obscured,
@@ -82,7 +80,6 @@ class SdBalanceCard extends StatelessWidget {
   });
 
   final Money escrowBalance;
-  final Money availableBalance;
 
   /// How many deals make up [escrowBalance]. Distinct from [activeDeals]:
   /// a deal awaiting acceptance is active but holds no money, and captioning
@@ -168,19 +165,6 @@ class SdBalanceCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _MiniStat(
-                      label: 'Available to spend',
-                      value: availableBalance,
-                      obscured: obscured,
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 32,
-                    color: Colors.white.withValues(alpha: 0.14),
-                  ),
-                  Gap.w16,
-                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -206,40 +190,6 @@ class SdBalanceCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.label,
-    required this.value,
-    required this.obscured,
-  });
-
-  final String label;
-  final Money value;
-  final bool obscured;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: SdType.bodySmall.copyWith(
-            color: Colors.white.withValues(alpha: 0.65),
-          ),
-        ),
-        Gap.h4,
-        SdAmount(
-          value,
-          size: SdAmountSize.medium,
-          color: Colors.white,
-          obscured: obscured,
-        ),
-      ],
     );
   }
 }

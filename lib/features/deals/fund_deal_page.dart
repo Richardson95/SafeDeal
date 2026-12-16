@@ -25,17 +25,11 @@ class FundDealPage extends ConsumerStatefulWidget {
 }
 
 class _FundDealPageState extends ConsumerState<FundDealPage> {
-  /// Null until the user picks. The default is computed from what they can
-  /// actually afford — landing on a screen whose only button is disabled,
-  /// because we pre-selected a wallet that cannot cover the deal, is a dead
-  /// end the user has to diagnose for us.
-  PaymentChannel? _chosen;
+  /// Bank transfer by default: it is free, and it is how nearly every buyer
+  /// already pays.
+  PaymentChannel _channel = PaymentChannel.bankTransfer;
 
   bool _busy = false;
-
-  PaymentChannel _effectiveChannel({required bool walletCanCover}) =>
-      _chosen ??
-      (walletCanCover ? PaymentChannel.wallet : PaymentChannel.bankTransfer);
 
   Future<void> _fund(Deal deal, Money total, PaymentChannel channel) async {
     final ok = await SdConfirmSheet.show(
@@ -62,22 +56,7 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
       SdSnack.success(context, 'Your money is now protected in escrow.');
     } on EscrowFailure catch (e) {
       if (!mounted) return;
-      // InsufficientFunds is the one failure the user can act on right here.
-      switch (e) {
-        case InsufficientFunds(:final shortfall):
-          SdSnack.error(
-            context,
-            'You need ${shortfall.formatTidy()} more. Top up your wallet or '
-            'pay another way.',
-          );
-        case DealNotFound():
-        case IllegalTransition():
-        case LimitExceeded():
-        case DisputeNotAllowed():
-        case NotAuthorisedToAdjudicate():
-        case EscrowNetworkFailure():
-          SdSnack.error(context, e.message);
-      }
+      SdSnack.error(context, e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -87,8 +66,6 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final dealAsync = ref.watch(dealProvider(widget.dealId));
-    final available =
-        ref.watch(availableBalanceProvider).valueOrNull ?? Money.zero;
 
     return SecureScreen(
       child: Scaffold(
@@ -103,11 +80,9 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
             child: SdBanner.danger(context, 'We could not load this deal.'),
           ),
           data: (deal) {
-            final walletCanCover = deal.buyerPays <= available;
-            final channel = _effectiveChannel(walletCanCover: walletCanCover);
+            final channel = _channel;
             final processing = channel.processingFeeOn(deal.buyerPays);
             final total = deal.buyerPays + processing;
-            final walletShort = channel.drawsFromWallet && total > available;
 
             return Column(
               children: [
@@ -126,8 +101,8 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
                         context,
                         'This money goes to SafeDeal, not to '
                         '${deal.seller.displayName}. It is released only when '
-                        'you confirm delivery — or refunded to you if the deal '
-                        'falls through.',
+                        'you confirm delivery — or refunded to the account you '
+                        'paid from if the deal falls through.',
                         // The single most important sentence on the screen.
                       ),
                       Gap.h24,
@@ -143,18 +118,11 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
                           title: option.label,
                           subtitle: option.description,
                           icon: switch (option) {
-                            PaymentChannel.wallet =>
-                              Icons.account_balance_wallet_rounded,
                             PaymentChannel.bankTransfer =>
                               Icons.account_balance_rounded,
                             PaymentChannel.card => Icons.credit_card_rounded,
-                            PaymentChannel.ussd => Icons.dialpad_rounded,
                           },
                           selected: option == channel,
-                          enabled: !(option.drawsFromWallet && !walletCanCover),
-                          disabledReason:
-                              'Only ${available.formatTidy()} available. '
-                              'Top up, or pay another way.',
                           trailing: option.hasProcessingFee
                               ? Text(
                                   '+${option.processingFeeOn(deal.buyerPays).formatTidy()}',
@@ -168,7 +136,7 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
                                     color: c.secondaryEmphasis,
                                   ),
                                 ),
-                          onTap: () => setState(() => _chosen = option),
+                          onTap: () => setState(() => _channel = option),
                         ),
                         Gap.h8,
                       ],
@@ -182,10 +150,10 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
                             ),
                             Gap.h12,
                             _Row(
-                              label: 'Platform fee',
+                              label: 'Your share of the SafeDeal fee',
                               value: deal.feePayer == FeePayer.seller
-                                  ? 'Paid by seller'
-                                  : (deal.buyerPays - deal.amount).formatTidy(),
+                                  ? 'Paid by vendor'
+                                  : deal.buyerFee.formatTidy(),
                               muted: true,
                             ),
                             if (processing.isPositive) ...[
@@ -235,9 +203,7 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
                         label: 'Deposit ${total.formatTidy()}',
                         icon: Icons.lock_rounded,
                         isLoading: _busy,
-                        onPressed: walletShort
-                            ? null
-                            : () => _fund(deal, total, channel),
+                        onPressed: () => _fund(deal, total, channel),
                       ),
                     ),
                   ),

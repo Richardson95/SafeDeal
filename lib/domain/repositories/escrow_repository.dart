@@ -27,10 +27,19 @@ class IllegalTransition extends EscrowFailure {
   const IllegalTransition(super.message);
 }
 
-class InsufficientFunds extends EscrowFailure {
-  const InsufficientFunds(this.shortfall)
-      : super('There is not enough in your wallet to fund this deal.');
-  final Money shortfall;
+/// Only BVN-verified users can sell. Payouts go to an account matched to the
+/// vendor's BVN name, so an unverified seller has nowhere to be paid.
+class SellerNotVerified extends EscrowFailure {
+  const SellerNotVerified()
+      : super('Verify with your BVN before you sell. It is how we make sure '
+            'we pay the right person.');
+}
+
+/// Below the smallest deal SafeDeal takes (see `FeeSchedule.minimumDeal`).
+class BelowMinimumDeal extends EscrowFailure {
+  const BelowMinimumDeal(this.minimum)
+      : super('The smallest deal SafeDeal can protect is ₦5,000.');
+  final Money minimum;
 }
 
 /// The user's KYC tier does not permit a deal this large.
@@ -69,7 +78,7 @@ class DealDraft {
     required this.amount,
     required this.counterpartyContact,
     required this.currentUserIsBuyer,
-    this.feePayer = FeePayer.buyer,
+    this.feePayer = FeePayer.split,
     this.deliveryDeadline,
     this.inspectionWindow = const Duration(days: 3),
   });
@@ -104,21 +113,23 @@ class DisputeDraft {
 /// A piece of evidence on its way in.
 ///
 /// Carries a [StoredFile] rather than a path: by the time a draft reaches the
-/// repository the bytes must already be in private storage, validated for size
-/// and type. A repository that accepted a raw path would have to trust the
-/// caller to have done that.
+/// repository the bytes must already be validated for size and type, and
+/// uploaded to SafeDeal ([StoredFile.isUploaded]). Evidence that lives only on
+/// a phone is lost with the phone.
 class EvidenceDraft {
   EvidenceDraft({
     required this.kind,
     required this.label,
     this.file,
     this.note,
+    this.platform,
   });
 
   final EvidenceKind kind;
   final String label;
   final StoredFile? file;
   final String? note;
+  final ChatPlatform? platform;
 }
 
 /// The escrow contract.
@@ -156,8 +167,36 @@ abstract interface class EscrowRepository {
   /// Separate from [advance] because funding is the one transition that leaves
   /// the app: it hands off to a payment provider and only then flips state.
   ///
-  /// Throws [InsufficientFunds], [LimitExceeded], [EscrowNetworkFailure].
+  /// Throws [LimitExceeded], [EscrowNetworkFailure].
   Future<Deal> fundDeal(String dealId, PaymentChannel channel);
+
+  /// The buyer tells SafeDeal the vendor missed the agreed delivery date.
+  ///
+  /// Allowed once, after the delivery date, while the money is held and
+  /// nothing has been delivered. It starts nothing automatically: it records
+  /// the complaint, warns the vendor, and makes the deal eligible for
+  /// [refundLateDelivery] once [Deal.lateRefundDueAt] (delivery date + 48
+  /// hours) has passed.
+  ///
+  /// Throws [IllegalTransition] if the deal cannot be reported.
+  Future<Deal> reportLateDelivery(String dealId);
+
+  /// Returns a late-delivery deal's money to the buyer. Staff only.
+  ///
+  /// ADMIN PANEL: this is the "Refund" button for late deliveries. When the
+  /// admin panel is built it needs:
+  ///   * a queue of deals where [Deal.isLateRefundDue] is true (reported by the
+  ///     buyer, 48 hours past the delivery date, still not delivered), oldest
+  ///     first, showing the delivery date, when it was reported, and the chat;
+  ///   * a "Refund buyer" button that calls this. The money goes back to the
+  ///     account the buyer paid from, never to a new account;
+  ///   * a record of which admin pressed it (the audit trail shows it).
+  /// The buyer cannot trigger the refund themselves, and nothing refunds
+  /// automatically: an admin always presses the button.
+  ///
+  /// Throws [NotAuthorisedToAdjudicate] for non-staff, [IllegalTransition] if
+  /// the refund is not yet due.
+  Future<Deal> refundLateDelivery(String dealId);
 
   /// The append-only audit trail, oldest first.
   Stream<List<DealEvent>> watchEvents(String dealId);
@@ -171,7 +210,8 @@ abstract interface class EscrowRepository {
   /// Throws [DisputeNotAllowed], [DealNotFound].
   Future<Dispute> openDispute(String dealId, DisputeDraft draft);
 
-  /// Throws [DisputeNotAllowed] once the evidence window has closed.
+  /// Throws [DisputeNotAllowed] once the evidence window has closed, or if a
+  /// file has not been uploaded yet.
   Future<Dispute> addEvidence(String dealId, EvidenceDraft draft);
 
   /// The claimant drops their own claim. Funds unfreeze and the deal resumes

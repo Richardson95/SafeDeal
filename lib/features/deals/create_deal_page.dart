@@ -8,6 +8,7 @@ import '../../core/security/screen_guard.dart';
 import '../../core/utils/validators.dart';
 import '../../design_system/design_system.dart';
 import '../../domain/models/deal.dart';
+import '../../domain/models/fees.dart';
 import '../../domain/models/money.dart';
 import '../../domain/repositories/escrow_repository.dart';
 
@@ -41,12 +42,17 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
   final _amountText = TextEditingController();
   Money? _amount;
   String? _amountError;
-  FeePayer _feePayer = FeePayer.buyer;
+  FeePayer _feePayer = FeePayer.split;
 
   // Step 4 — with whom.
   final _contact = TextEditingController();
   String? _contactError;
   int _inspectionDays = 3;
+
+  /// The agreed delivery date. Required: it is what a late-delivery refund is
+  /// measured from (refund due 48 hours after it).
+  DateTime? _deliveryDate;
+  String? _deliveryError;
 
   bool _busy = false;
 
@@ -70,9 +76,18 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
   Money? get _limit =>
       ref.read(currentUserProvider)?.verification.singleDealLimit;
 
+  bool get _canSell =>
+      ref.read(currentUserProvider)?.verification.canSell ?? false;
+
   bool _validateStep() {
     switch (_step) {
       case 0:
+        // Vendors must be BVN-verified. Stop here, before they fill in a deal
+        // they cannot create.
+        if (!_isBuyer && !_canSell) {
+          SdSnack.error(context, 'Verify with your BVN to sell on SafeDeal.');
+          return false;
+        }
         return true;
       case 1:
         final t = Validate.notEmpty(_title.text, 'a short title');
@@ -90,9 +105,12 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
         String? err;
         if (amount == null || amount.isZero) {
           err = 'Enter the agreed amount';
+        } else if (amount < FeeSchedule.minimumDeal) {
+          err = 'The smallest deal SafeDeal can protect is '
+              '${FeeSchedule.minimumDeal.formatTidy()}.';
         } else if (_limit != null && amount > _limit!) {
           err = 'Above your ${_limit!.formatTidy()} limit. '
-              'Verify your identity to raise it.';
+              'Verify with your BVN to raise it.';
         }
         setState(() => _amountError = err);
         return err == null;
@@ -103,8 +121,14 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
             : (Validate.email(v) != null && Validate.nigerianPhone(v) != null)
                 ? 'Enter a valid email address or Nigerian phone number'
                 : null;
-        setState(() => _contactError = err);
-        return err == null;
+        final dateErr = _deliveryDate == null
+            ? 'Choose the date the item or service will be delivered'
+            : null;
+        setState(() {
+          _contactError = err;
+          _deliveryError = dateErr;
+        });
+        return err == null && dateErr == null;
       default:
         return true;
     }
@@ -134,21 +158,10 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
 
   Future<void> _showReview() async {
     final amount = _amount!;
-    final fee = amount.percentageOf(Deal.defaultFeeBasisPoints);
-
     // Restate the exact figures, computed the same way the Deal will compute
     // them. A review screen that recalculates by hand is a review screen that
     // will eventually disagree with the deal it created.
-    final buyerPays = switch (_feePayer) {
-      FeePayer.buyer => amount + fee,
-      FeePayer.seller => amount,
-      FeePayer.split => amount + fee.allocate(2).first,
-    };
-    final sellerGets = switch (_feePayer) {
-      FeePayer.buyer => amount,
-      FeePayer.seller => amount - fee,
-      FeePayer.split => amount - fee.allocate(2).last,
-    };
+    final shares = Deal.feeShares(amount, _feePayer);
 
     final ok = await SdConfirmSheet.show(
       context,
@@ -160,9 +173,11 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
       icon: Icons.handshake_rounded,
       details: [
         ('Amount', amount.formatTidy()),
-        ('Platform fee (2%)', fee.formatTidy()),
-        ('Buyer pays', buyerPays.formatTidy()),
-        ('Seller receives', sellerGets.formatTidy()),
+        ('SafeDeal fee', FeeSchedule.feeFor(amount).formatTidy()),
+        ('Who pays it', _feePayer.label),
+        ('Buyer pays', (amount + shares.buyer).formatTidy()),
+        ('Vendor receives', (amount - shares.seller).formatTidy()),
+        ('Delivery by', Fmt.dayLabel(_deliveryDate!)),
       ],
     );
     if (!ok) return;
@@ -179,6 +194,15 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
               currentUserIsBuyer: _isBuyer,
               feePayer: _feePayer,
               inspectionWindow: Duration(days: _inspectionDays),
+              // End of the chosen day: "deliver by the 20th" means by
+              // midnight, not by the first minute of it.
+              deliveryDeadline: DateTime(
+                _deliveryDate!.year,
+                _deliveryDate!.month,
+                _deliveryDate!.day,
+                23,
+                59,
+              ),
             ),
           );
       if (!mounted) return;
@@ -220,6 +244,14 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
                   children: [
                     _RoleStep(
                       isBuyer: _isBuyer,
+                      // Watched, so the prompt disappears the moment the user
+                      // comes back from verifying.
+                      canSell:
+                          ref
+                              .watch(currentUserProvider)
+                              ?.verification
+                              .canSell ??
+                          false,
                       category: _category,
                       onRole: (v) => setState(() => _isBuyer = v),
                       onCategory: (v) => setState(() => _category = v),
@@ -259,8 +291,14 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
                       error: _contactError,
                       isBuyer: _isBuyer,
                       inspectionDays: _inspectionDays,
+                      deliveryDate: _deliveryDate,
+                      deliveryError: _deliveryError,
                       onChanged: () => setState(() => _contactError = null),
                       onInspection: (d) => setState(() => _inspectionDays = d),
+                      onDeliveryDate: (d) => setState(() {
+                        _deliveryDate = d;
+                        _deliveryError = null;
+                      }),
                     ),
                   ],
                 ),
@@ -335,12 +373,14 @@ class _StepBody extends StatelessWidget {
 class _RoleStep extends StatelessWidget {
   const _RoleStep({
     required this.isBuyer,
+    required this.canSell,
     required this.category,
     required this.onRole,
     required this.onCategory,
   });
 
   final bool isBuyer;
+  final bool canSell;
   final DealCategory category;
   final ValueChanged<bool> onRole;
   final ValueChanged<DealCategory> onCategory;
@@ -366,6 +406,25 @@ class _RoleStep extends StatelessWidget {
           selected: !isBuyer,
           onTap: () => onRole(false),
         ),
+        if (!isBuyer && !canSell) ...[
+          Gap.h12,
+          SdBanner(
+            title: 'Verify with your BVN to sell',
+            message:
+                'Buyers pay into escrow trusting that a real, named '
+                'person will deliver. It takes about a minute.',
+            icon: Icons.verified_user_outlined,
+            background: context.colors.warningSubtle,
+            foreground: context.colors.onWarningSubtle,
+            borderColor: context.colors.warningBorder,
+            action: SdButton(
+              label: 'Verify now',
+              size: SdButtonSize.small,
+              fullWidth: false,
+              onPressed: () => context.push(SdRoute.verification.path),
+            ),
+          ),
+        ],
         Gap.h32,
         Text(
           'WHAT KIND OF DEAL',
@@ -416,7 +475,6 @@ class _WhatStep extends StatelessWidget {
             DealCategory.freelanceService => 'Brand identity & logo system',
             DealCategory.vehicle => 'Toyota Corolla 2015',
             DealCategory.realEstate => '2-bedroom flat, Lekki Phase 1',
-            DealCategory.digitalProduct => 'Next.js landing page build',
             DealCategory.construction => 'Boundary wall, phase 1',
             DealCategory.other => 'What are you agreeing on?',
           },
@@ -474,11 +532,14 @@ class _AmountStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fee = amount?.percentageOf(Deal.defaultFeeBasisPoints);
+    final fee = amount == null ? null : FeeSchedule.feeFor(amount!);
+    ({Money buyer, Money seller}) sharesFor(FeePayer p) =>
+        Deal.feeShares(amount!, p);
 
     return _StepBody(
       title: 'How much\nis the deal worth?',
-      hint: 'The agreed price, before our fee.',
+      hint: 'The agreed price, before our fee. At least '
+          '${FeeSchedule.minimumDeal.formatTidy()}.',
       children: [
         SdMoneyField(
           controller: controller,
@@ -489,10 +550,23 @@ class _AmountStep extends StatelessWidget {
         ),
         Gap.h12,
         SdAmountPresets(onPick: onPreset),
+        if (fee != null) ...[
+          Gap.h12,
+          Text(
+            'SafeDeal fee for this amount: ${fee.formatTidy()}',
+            style: SdType.bodySmall.copyWith(color: c.textSecondary),
+          ),
+        ],
         Gap.h32,
         Text(
-          'WHO PAYS THE 2% FEE',
+          'WHO PAYS THE FEE',
           style: SdType.labelSmall.copyWith(color: c.textTertiary),
+        ),
+        Gap.h8,
+        Text(
+          'Split 50/50 unless you agree otherwise. The other side sees this '
+          'and agrees to it when they accept.',
+          style: SdType.bodySmall.copyWith(color: c.textSecondary, height: 1.5),
         ),
         Gap.h12,
         for (final payer in FeePayer.values) ...[
@@ -500,14 +574,8 @@ class _AmountStep extends StatelessWidget {
             title: payer.label,
             subtitle: fee == null
                 ? null
-                : switch (payer) {
-                    FeePayer.buyer =>
-                      'Buyer pays ${fee.formatTidy()} on top.',
-                    FeePayer.seller =>
-                      'Seller receives ${fee.formatTidy()} less.',
-                    FeePayer.split =>
-                      'Each side covers ${fee.allocate(2).first.formatTidy()}.',
-                  },
+                : 'Buyer pays ${sharesFor(payer).buyer.formatTidy()}, vendor '
+                    'pays ${sharesFor(payer).seller.formatTidy()}.',
             selected: feePayer == payer,
             onTap: () => onFeePayer(payer),
           ),
@@ -517,11 +585,8 @@ class _AmountStep extends StatelessWidget {
           Gap.h16,
           SdBanner.escrow(
             context,
-            'SafeDeal holds ${(switch (feePayer) {
-              FeePayer.buyer => amount! + fee!,
-              FeePayer.seller => amount!,
-              FeePayer.split => amount! + fee!.allocate(2).first,
-            }).formatTidy()} until the buyer confirms delivery.',
+            'SafeDeal holds ${(amount! + sharesFor(feePayer).buyer).formatTidy()} '
+            'until the buyer confirms delivery.',
           ),
         ],
       ],
@@ -535,16 +600,34 @@ class _WhoStep extends StatelessWidget {
     required this.error,
     required this.isBuyer,
     required this.inspectionDays,
+    required this.deliveryDate,
+    required this.deliveryError,
     required this.onChanged,
     required this.onInspection,
+    required this.onDeliveryDate,
   });
 
   final TextEditingController contact;
   final String? error;
   final bool isBuyer;
   final int inspectionDays;
+  final DateTime? deliveryDate;
+  final String? deliveryError;
   final VoidCallback onChanged;
   final ValueChanged<int> onInspection;
+  final ValueChanged<DateTime> onDeliveryDate;
+
+  Future<void> _pickDate(BuildContext context) async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: deliveryDate ?? today.add(const Duration(days: 3)),
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      helpText: 'Agreed delivery date',
+    );
+    if (picked != null) onDeliveryDate(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -563,6 +646,33 @@ class _WhoStep extends StatelessWidget {
           prefixIcon: Icons.person_add_alt_rounded,
           textInputAction: TextInputAction.done,
         ),
+        Gap.h32,
+        Text(
+          'DELIVERY DATE',
+          style: SdType.labelSmall.copyWith(color: c.textTertiary),
+        ),
+        Gap.h8,
+        Text(
+          'When the item or service will reach the buyer. If it has not '
+          'arrived 48 hours after this date, the buyer can be refunded.',
+          style: SdType.bodySmall.copyWith(color: c.textSecondary, height: 1.5),
+        ),
+        Gap.h12,
+        SdTile(
+          title: deliveryDate == null
+              ? 'Choose a date'
+              : Fmt.dayLabel(deliveryDate!),
+          icon: Icons.event_rounded,
+          trailing: Icon(Icons.expand_more_rounded, color: c.textTertiary),
+          onTap: () => _pickDate(context),
+        ),
+        if (deliveryError != null) ...[
+          Gap.h8,
+          Text(
+            deliveryError!,
+            style: SdType.bodySmall.copyWith(color: c.error),
+          ),
+        ],
         Gap.h32,
         Text(
           'INSPECTION WINDOW',

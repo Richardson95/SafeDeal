@@ -38,8 +38,8 @@ void main() {
   }
 
   group('validation', () {
-    test('accepts images, video and documents', () async {
-      for (final ext in ['jpg', 'png', 'mp4', 'pdf']) {
+    test('accepts images, video, documents and exported chats', () async {
+      for (final ext in ['jpg', 'png', 'mp4', 'pdf', 'txt']) {
         final stored = await storage.store(makeSource('a.$ext').path);
         expect(stored.sizeBytes, 32);
       }

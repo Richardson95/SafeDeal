@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
@@ -9,8 +10,9 @@ import '../../domain/repositories/auth_repository.dart';
 
 /// The KYC ladder.
 ///
-/// Each rung states plainly what it costs the user (more identity) and what it
-/// buys them (a higher ceiling). Framing verification as a benefit rather than
+/// Buyers never need to climb it: signing up is enough to buy up to the Basic
+/// limit. Vendors must reach BVN verification to sell and be paid. Each rung
+/// states plainly what it costs the user (more identity) and what it buys them. Framing verification as a benefit rather than
 /// an obstacle is the difference between a 20% and an 80% completion rate.
 class VerificationPage extends ConsumerWidget {
   const VerificationPage({super.key});
@@ -31,13 +33,14 @@ class VerificationPage extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xxxl),
           children: [
             Text(
-              'Prove who you are,\ntransact for more',
+              'Verify to sell,\nor to buy more',
               style: SdType.displayMedium.copyWith(color: c.textPrimary),
             ),
             Gap.h8,
             Text(
-              'Limits exist to stop fraud, not to slow you down. The more we '
-              'know about you, the more a stranger can safely trust you.',
+              'Buying needs nothing more than your account, for deals up to '
+              '₦100,000. To sell, or to buy above that, verify with your BVN. '
+              'It is how buyers know a real, named person is on the other end.',
               style: SdType.bodyLarge.copyWith(
                 color: c.textSecondary,
                 height: 1.55,
@@ -55,9 +58,10 @@ class VerificationPage extends ConsumerWidget {
             Gap.h16,
             SdBanner.ai(
               context,
-              'Your documents go straight to our verification partner. SafeDeal '
-              'never stores your ID images, and no seller ever sees them.',
-              title: 'What happens to your documents',
+              'Your BVN and selfie go straight to our verification partner. '
+              'SafeDeal never stores your BVN or your selfie, and no one you '
+              'deal with ever sees them.',
+              title: 'What happens to your BVN',
             ),
           ],
         ),
@@ -203,24 +207,28 @@ class _IdentityFlow extends ConsumerStatefulWidget {
 }
 
 class _IdentityFlowState extends ConsumerState<_IdentityFlow> {
-  IdDocumentType _type = IdDocumentType.nin;
-  bool _documentCaptured = false;
+  final _bvn = TextEditingController();
   bool _selfieCaptured = false;
   bool _busy = false;
+
+  @override
+  void dispose() {
+    _bvn.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     setState(() => _busy = true);
     try {
       await ref.read(authRepositoryProvider).submitIdentityVerification(
             IdentitySubmission(
-              documentType: _type,
-              documentImagePath: '/tmp/document.jpg',
+              bvn: _bvn.text,
               selfieImagePath: '/tmp/selfie.jpg',
             ),
           );
       if (!mounted) return;
       Navigator.of(context).pop();
-      SdSnack.success(context, 'Your identity is verified. Limits raised.');
+      SdSnack.success(context, 'BVN verified. You can now sell on SafeDeal.');
     } on AuthFailure catch (e) {
       if (mounted) SdSnack.error(context, e.message);
     } finally {
@@ -231,61 +239,54 @@ class _IdentityFlowState extends ConsumerState<_IdentityFlow> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final ready = _documentCaptured && _selfieCaptured;
+    final ready = _bvn.text.length == 11 && _selfieCaptured;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Verify your identity',
-              style: SdType.headlineSmall.copyWith(color: c.textPrimary),
-            ),
-            Gap.h8,
-            Text(
-              'Takes about two minutes. Have your ID to hand.',
-              style: SdType.bodyMedium.copyWith(color: c.textSecondary),
-            ),
-            Gap.h24,
-            Text(
-              'WHICH DOCUMENT',
-              style: SdType.labelSmall.copyWith(color: c.textTertiary),
-            ),
-            Gap.h12,
-            for (final type in IdDocumentType.values) ...[
-              SdSelectCard(
-                title: type.label,
-                selected: _type == type,
-                onTap: () => setState(() => _type = type),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Verify with your BVN',
+                style: SdType.headlineSmall.copyWith(color: c.textPrimary),
               ),
               Gap.h8,
+              Text(
+                'Takes about a minute. Dial *565*0# on the phone linked to '
+                'your bank if you do not know your BVN.',
+                style: SdType.bodyMedium.copyWith(color: c.textSecondary),
+              ),
+              Gap.h24,
+              SdTextField(
+                label: 'BVN',
+                hint: '11 digits',
+                controller: _bvn,
+                prefixIcon: Icons.pin_outlined,
+                keyboardType: TextInputType.number,
+                maxLength: 11,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setState(() {}),
+              ),
+              Gap.h16,
+              _CaptureTile(
+                title: 'Take a selfie',
+                subtitle: 'We check it matches the photo on your BVN.',
+                icon: Icons.face_rounded,
+                done: _selfieCaptured,
+                onTap: () => setState(() => _selfieCaptured = true),
+              ),
+              Gap.h24,
+              SdButton(
+                label: _busy ? 'Checking your BVN…' : 'Submit',
+                isLoading: _busy,
+                onPressed: ready ? _submit : null,
+              ),
             ],
-            Gap.h16,
-            _CaptureTile(
-              title: 'Photograph your ${_type.label.toLowerCase()}',
-              subtitle: 'All four corners visible, no glare.',
-              icon: Icons.badge_outlined,
-              done: _documentCaptured,
-              onTap: () => setState(() => _documentCaptured = true),
-            ),
-            Gap.h8,
-            _CaptureTile(
-              title: 'Take a selfie',
-              subtitle: 'We check it matches the face on your document.',
-              icon: Icons.face_rounded,
-              done: _selfieCaptured,
-              onTap: () => setState(() => _selfieCaptured = true),
-            ),
-            Gap.h24,
-            SdButton(
-              label: _busy ? 'Checking your documents…' : 'Submit',
-              isLoading: _busy,
-              onPressed: ready ? _submit : null,
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -33,6 +33,25 @@ To open the adjudication console, sign in as the seeded dispute agent:
 In production an agent is a separate, SSO-backed identity — never a member
 account with a flag flipped.
 
+Buyers verify nothing beyond sign-up and can pay up to ₦100,000 per deal; a
+refund goes back to the account they paid from. Vendors must verify with BVN +
+selfie before they can sell or add a payout account. The demo account is
+already BVN-verified; sign up a new account to see the buyer-only experience.
+In the BVN step, any 11-digit BVN passes except one ending `0000`.
+
+Late delivery: deal `SD-3PV8KW` (Ankara fabric) is a day past its delivery
+date. As the buyer you can report it and watch the 48-hour refund countdown.
+The refund itself is a staff action (`EscrowRepository.refundLateDelivery`)
+for the admin panel, which is not built yet.
+
+Dispute evidence (chat screenshots, exported chats, receipts, photos, video)
+is uploaded when attached. The upload is simulated by `FakeEvidenceUploader`;
+production requirements are in `lib/core/storage/evidence_uploader.dart`.
+
+Adding a payout account uses a simulated name lookup. Any 10-digit number
+resolves to the signed-in user's name, except one ending `0000` (no such
+account) or `9999` (someone else's account, so it is refused).
+
 Screens showing money or credentials are screenshot-protected on Android. To
 capture them for design review or store listings:
 
@@ -63,11 +82,11 @@ lib/
                   SdTimeline, SdMoneyField, SdConfirmSheet, SdChatBubble, ...
   features/
     splash, onboarding, auth, lock
-    shell/        bottom nav + docked "new deal" button
+    shell/        bottom nav + floating "new deal" button
     home/         dashboard
     deals/        list, detail, create wizard, fund, chat, search
     disputes/     open dispute, dispute detail + evidence
-    wallet/       balances, ledger, deposit, withdraw
+    payouts/      bank accounts escrow pays into (there is no wallet)
     verification/ KYC ladder (identity, business)
     profile/      trust breakdown, settings
     notifications/
@@ -90,8 +109,9 @@ changes.
 | `/deal/:id/chat` | Message thread, kept with the deal as evidence |
 | `/deal/:id/dispute` | Open a dispute, or view the existing one and add evidence |
 | `/deal/search` | Look a deal up by its `SD-XXXXXX` reference |
-| `/wallet` | Available vs escrowed balance, ledger, deposit, withdraw |
 | `/verification` | The KYC ladder and what each rung unlocks |
+| `/payout-accounts` | Bank accounts that releases and refunds are paid into (no wallet) |
+| `/payout-accounts/add` | Add an account; the name on it must match the user's |
 | `/profile` | Trust score with full factor breakdown |
 | `/settings` | App lock, theme, notification policy, sign out |
 | `/notifications` | Notification centre, badged on the bell |

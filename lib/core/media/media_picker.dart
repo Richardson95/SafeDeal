@@ -70,6 +70,24 @@ class MediaPicker {
   Future<PickedMedia> photoFromGallery() =>
       _image(ImageSource.gallery);
 
+  /// Several gallery photos at once, for chat screenshots: a conversation
+  /// rarely fits on one screen.
+  Future<List<PickedMedia>> photosFromGallery({int limit = 10}) async {
+    try {
+      final files = await _picker.pickMultiImage(
+        maxWidth: _maxImageDimension,
+        maxHeight: _maxImageDimension,
+        imageQuality: _imageQuality,
+        limit: limit,
+        requestFullMetadata: false,
+      );
+      if (files.isEmpty) throw const PickCancelled();
+      return [for (final f in files) PickedMedia(path: f.path, name: f.name)];
+    } on PlatformException catch (e) {
+      throw _translate(e);
+    }
+  }
+
   Future<PickedMedia> videoFromCamera() =>
       _video(ImageSource.camera);
 
@@ -109,13 +127,24 @@ class MediaPicker {
 
   /// Documents come through the system file picker, which needs no runtime
   /// permission on either platform — it hands back a scoped URI.
-  Future<PickedMedia> document() async {
+  Future<PickedMedia> document() =>
+      _file(const ['pdf', 'doc', 'docx']);
+
+  /// A receipt or bank alert: a PDF, or a photo or screenshot of one.
+  Future<PickedMedia> receipt() =>
+      _file(const ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'webp']);
+
+  /// An exported chat. WhatsApp: open the chat, ⋮ > More > Export chat >
+  /// Without media, which produces a .txt file.
+  Future<PickedMedia> chatExport() => _file(const ['txt']);
+
+  Future<PickedMedia> _file(List<String> extensions) async {
     try {
       // `pickFiles` is static in file_picker 11; the older
       // `FilePicker.platform.pickFiles` form was removed.
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['pdf', 'doc', 'docx'],
+        allowedExtensions: extensions,
         // Paths only. Loading a 25MB PDF into memory to then write it straight
         // back out to disk would double peak memory for nothing.
         withData: false,

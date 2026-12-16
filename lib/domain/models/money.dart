@@ -1,13 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
-/// Currencies SafeDeal can hold. Naira at launch; the rest are declared now so
-/// that FX spread revenue doesn't require a data-model migration later.
+/// Currencies SafeDeal can hold: naira only.
+///
+/// Foreign currencies need separate CBN permission, so they are deliberately
+/// absent rather than declared and unused. Adding one later is a new case here.
 enum Currency {
-  ngn('NGN', '₦', 2),
-  usd('USD', r'$', 2),
-  gbp('GBP', '£', 2),
-  eur('EUR', '€', 2);
+  ngn('NGN', '₦', 2);
 
   const Currency(this.code, this.symbol, this.decimalDigits);
 
