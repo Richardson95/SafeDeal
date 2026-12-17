@@ -28,7 +28,7 @@ class UnsupportedFileType extends StorageFailure {
 
 class StorageUnavailable extends StorageFailure {
   const StorageUnavailable()
-      : super('We could not save that file. Check your device storage.');
+      : super('Couldn\'t save that file. Check your storage.');
 }
 
 /// Copies picked files into a place only SafeDeal can read.

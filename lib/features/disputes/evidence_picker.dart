@@ -139,8 +139,8 @@ class EvidencePicker {
           SdSnack.error(
             context,
             extension.isEmpty
-                ? 'We cannot read that kind of file.'
-                : 'We cannot use .$extension files as evidence.',
+                ? 'Can\'t read that kind of file.'
+                : '.$extension files can\'t be used as evidence.',
           );
         case StorageUnavailable():
           SdSnack.error(context, e.message);
@@ -281,8 +281,7 @@ class EvidencePicker {
                       ),
                       Gap.h4,
                       Text(
-                        'Saved to SafeDeal, so it is safe even if you lose '
-                        'your phone.',
+                        'Saved safely, even if you lose your phone.',
                         style: SdType.bodySmall
                             .copyWith(color: context.colors.textTertiary),
                       ),
@@ -413,8 +412,7 @@ class _SourceSheet extends StatelessWidget {
                   ),
                   Gap.h4,
                   Text(
-                    'Chats, receipts, photos, video or a courier reference. '
-                    'Everything is saved to SafeDeal for the dispute team.',
+                    'Chats, receipts, photos, video or a courier reference.',
                     style: SdType.bodySmall.copyWith(color: c.textSecondary),
                   ),
                 ],

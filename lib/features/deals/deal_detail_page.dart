@@ -49,8 +49,7 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
       context,
       title: 'Accept these terms?',
       message:
-          'You are agreeing to deliver exactly what is described. The buyer '
-          'will then deposit the money into escrow.',
+          'You\'ll deliver exactly what\'s described. The buyer pays in next.',
       confirmLabel: 'Accept terms',
       icon: Icons.handshake_rounded,
       details: [
@@ -74,11 +73,11 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
     final ok = await SdConfirmSheet.show(
       context,
       title: 'Decline this deal?',
-      message: 'The other party will be told you did not accept the terms.',
+      message: 'They\'ll be told you declined.',
       confirmLabel: 'Decline',
       icon: Icons.cancel_rounded,
       variant: SdButtonVariant.danger,
-      warning: 'This cannot be undone. A new deal would have to be created.',
+      warning: 'This can\'t be undone.',
     );
     if (!ok) return;
 
@@ -95,8 +94,8 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
       context,
       title: 'Mark as delivered?',
       message:
-          'The buyer will be asked to inspect and confirm. If they do nothing, '
-          'the payment releases to you automatically.',
+          'The buyer checks and confirms. No response? You\'re paid '
+          'automatically.',
       confirmLabel: 'I have delivered',
       icon: Icons.local_shipping_rounded,
       details: [
@@ -107,8 +106,7 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
         ),
       ],
       warning:
-          'Only do this once the buyer actually has the item. A false claim '
-          'here is grounds for losing a dispute.',
+          'Only once the buyer has it. False claims lose disputes.',
     );
     if (!ok) return;
 
@@ -130,8 +128,7 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
       context,
       title: 'Release the payment?',
       message:
-          'Confirm you received exactly what you agreed on. The money leaves '
-          'escrow and goes to ${deal.seller.displayName}.',
+          'Got exactly what you agreed? We\'ll pay ${deal.seller.displayName}.',
       confirmLabel: 'Release payment',
       icon: Icons.lock_open_rounded,
       variant: SdButtonVariant.release,
@@ -140,8 +137,7 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
         ('Amount', deal.sellerReceives.formatTidy()),
       ],
       warning:
-          'This cannot be undone. Once released, you can no longer open a '
-          'dispute for this deal.',
+          'This can\'t be undone or disputed later.',
     );
     if (!ok || !mounted) return;
 
@@ -153,7 +149,7 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
       );
       if (result != UnlockResult.success) {
         if (mounted && result != UnlockResult.cancelled) {
-          SdSnack.error(context, 'We could not verify you. Nothing was sent.');
+          SdSnack.error(context, 'Couldn\'t verify you. Nothing was sent.');
         }
         return;
       }
@@ -205,7 +201,7 @@ class _DealDetailPageState extends ConsumerState<DealDetailPage> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(Gap.xl),
-            child: SdBanner.danger(context, 'We could not load this deal.'),
+            child: SdBanner.danger(context, 'Couldn\'t load this deal.'),
           ),
           data: (deal) => _Body(deal: deal),
         ),
@@ -291,16 +287,15 @@ class _Body extends ConsumerWidget {
             child: deal.currentUserIsBuyer
                 ? SdBanner.warning(
                     context,
-                    'If you do nothing, the payment releases automatically '
-                    '${Fmt.upcoming(deal.autoReleaseAt!)}. Inspect it now.',
+                    'Payment releases automatically '
+                    '${Fmt.upcoming(deal.autoReleaseAt!)}. Check it now.',
                     title: 'Inspection window closing',
                   )
                 : SdBanner.escrow(
                     context,
-                    'The buyer has until '
-                    '${Fmt.upcoming(deal.autoReleaseAt!)} to confirm. If they '
-                    'do nothing, ${deal.sellerReceives.formatTidy()} is '
-                    'released to you automatically.',
+                    '${deal.sellerReceives.formatTidy()} comes to you '
+                    'automatically ${Fmt.upcoming(deal.autoReleaseAt!)} if the '
+                    'buyer doesn\'t respond.',
                   ),
           ),
 
@@ -318,9 +313,7 @@ class _Body extends ConsumerWidget {
             child: SdBanner(
               title: 'Add a payout account',
               message:
-                  'When this deal completes, SafeDeal pays you straight '
-                  'into your bank account. Add one now so your payment is not '
-                  'delayed.',
+                  'Add a bank account so you\'re paid without delay.',
               icon: Icons.account_balance_rounded,
               background: c.warningSubtle,
               foreground: c.onWarningSubtle,
@@ -914,9 +907,8 @@ class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
     final ok = await SdConfirmSheet.show(
       context,
       title: 'Tell SafeDeal the vendor is late?',
-      message: 'We will let ${deal.seller.displayName} know. If the item is '
-          'still not delivered by ${Fmt.absolute(deal.lateRefundDueAt!)}, '
-          'SafeDeal will refund you to the account you paid from.',
+      message: 'We\'ve told ${deal.seller.displayName}. Not delivered by '
+               '${Fmt.absolute(deal.lateRefundDueAt!)}? You get a refund.',
       confirmLabel: 'Report late delivery',
       icon: Icons.schedule_rounded,
     );
@@ -946,11 +938,10 @@ class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
       return SdBanner.warning(
         context,
         reported
-            ? 'The buyer has reported this delivery as late. Deliver and mark '
-                'it delivered before ${Fmt.absolute(due)}, or the buyer may be '
-                'refunded.'
-            : 'The delivery date was ${Fmt.absolute(deal.deliveryDeadline!)}. '
-                'Deliver as soon as you can and mark it delivered.',
+            ? 'Reported late. Deliver before ${Fmt.absolute(due)} or the buyer '
+              'may be refunded.'
+            : 'Was due ${Fmt.absolute(deal.deliveryDeadline!)}. Deliver and '
+              'mark it delivered.',
         title: 'Delivery is late',
       );
     }
@@ -959,8 +950,8 @@ class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
     if (!deal.isOverdue(now)) {
       return SdBanner.escrow(
         context,
-        'Delivery is due ${Fmt.absolute(deal.deliveryDeadline!)}. If it has '
-        'not arrived 48 hours after that, you can be refunded.',
+        'Due ${Fmt.absolute(deal.deliveryDeadline!)}. Not here 48 hours later? '
+        'You can get a refund.',
       );
     }
 
@@ -968,8 +959,8 @@ class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
     if (deal.isLateRefundDue(now)) {
       return SdBanner.warning(
         context,
-        'The 48 hours have passed with no delivery. SafeDeal is refunding '
-        '${deal.buyerPays.formatTidy()} to the account you paid from.',
+        'Not delivered. We\'re refunding ${deal.buyerPays.formatTidy()} to '
+        'your account.',
         title: 'Refund on its way',
       );
     }
@@ -978,8 +969,8 @@ class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
     if (reported) {
       return SdBanner(
         title: 'Refund in ${Fmt.countdown(due.difference(now))}',
-        message: 'You reported that the vendor is late. If it is not '
-            'delivered by ${Fmt.absolute(due)}, SafeDeal will refund you.',
+        message: 'Reported late. Not delivered by ${Fmt.absolute(due)}? You '
+                 'get a refund.',
         icon: Icons.hourglass_bottom_rounded,
         background: c.warningSubtle,
         foreground: c.onWarningSubtle,
@@ -991,11 +982,10 @@ class _LateDeliveryCardState extends ConsumerState<_LateDeliveryCard> {
     return SdBanner(
       title: 'The vendor is late',
       message: now.isBefore(due)
-          ? 'Delivery was due ${Fmt.absolute(deal.deliveryDeadline!)}. If it '
-              'has not arrived by ${Fmt.absolute(due)}, you can be refunded '
-              '(${Fmt.countdown(due.difference(now))} from now).'
-          : 'Delivery was due ${Fmt.absolute(deal.deliveryDeadline!)}, more '
-              'than 48 hours ago. Report it and SafeDeal will refund you.',
+          ? 'Was due ${Fmt.absolute(deal.deliveryDeadline!)}. Not here by '
+            '${Fmt.absolute(due)}? You can get a refund.'
+          : 'Was due ${Fmt.absolute(deal.deliveryDeadline!)}. Report it to get '
+            'a refund.',
       icon: Icons.schedule_rounded,
       background: c.warningSubtle,
       foreground: c.onWarningSubtle,

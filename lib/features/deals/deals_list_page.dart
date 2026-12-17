@@ -108,7 +108,7 @@ class DealsListPage extends ConsumerWidget {
                     padding: const EdgeInsets.all(Gap.xl),
                     child: SdBanner.danger(
                       context,
-                      'We could not load your deals. Pull down to try again.',
+                      'Couldn\'t load your deals. Pull to retry.',
                     ),
                   ),
                   data: (all) {
@@ -211,7 +211,7 @@ class _EmptyDeals extends StatelessWidget {
       return SdEmptyState(
         icon: Icons.filter_alt_off_rounded,
         title: 'Nothing matches',
-        message: 'No deals fit the filters you have applied.',
+        message: 'No deals match these filters.',
         actionLabel: 'Clear filters',
         onAction: onClear,
       );
@@ -219,10 +219,9 @@ class _EmptyDeals extends StatelessWidget {
 
     return SdEmptyState(
       icon: Icons.handshake_rounded,
+      photo: SdImages.deliveryHandover,
       title: 'No deals yet',
-      message:
-          'Create your first deal and we will hold the money until both sides '
-          'are happy.',
+      message: 'Your first safe deal is one tap away.',
       actionLabel: 'Create a deal',
       onAction: () => context.push(SdRoute.newDeal.path),
     );

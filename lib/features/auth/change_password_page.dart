@@ -127,8 +127,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                   ),
                   Gap.h8,
                   Text(
-                    'Enter your current password, then choose a new one. You '
-                    'stay signed in on this device.',
+                    'Enter your current password, then a new one.',
                     style: SdType.bodyLarge.copyWith(color: c.textSecondary),
                   ),
                   Gap.h32,

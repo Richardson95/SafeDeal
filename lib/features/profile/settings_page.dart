@@ -69,8 +69,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       context,
       title: 'Sign out?',
       message:
-          'Your deals and money stay exactly where they are. You will need to '
-          'sign in again to see them.',
+          'Your deals and money stay safe.',
       confirmLabel: 'Sign out',
       icon: Icons.logout_rounded,
       variant: SdButtonVariant.danger,
@@ -244,8 +243,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ? 'Screenshots are allowed on every screen'
             : ScreenGuard.blocksCaptureWhenOn
                 ? 'Screens showing money are blocked from capture'
-                : 'iOS cannot fully block screenshots — we hide the '
-                    'app-switcher preview instead';
+                : 'Hides the app preview when you switch apps';
 
     return SdTile(
       title: 'Screenshot protection',

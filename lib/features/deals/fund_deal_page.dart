@@ -36,8 +36,8 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
       context,
       title: 'Deposit into escrow?',
       message:
-          'SafeDeal will hold this money. ${deal.seller.displayName} cannot '
-          'touch it until you confirm you received what you agreed on.',
+          'We hold it. ${deal.seller.displayName} is paid only after you '
+          'confirm delivery.',
       confirmLabel: 'Deposit ${total.formatTidy()}',
       icon: Icons.lock_rounded,
       details: [
@@ -77,7 +77,7 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(Gap.xl),
-            child: SdBanner.danger(context, 'We could not load this deal.'),
+            child: SdBanner.danger(context, 'Couldn\'t load this deal.'),
           ),
           data: (deal) {
             final channel = _channel;
@@ -99,10 +99,9 @@ class _FundDealPageState extends ConsumerState<FundDealPage> {
                       Gap.h24,
                       SdBanner.escrow(
                         context,
-                        'This money goes to SafeDeal, not to '
-                        '${deal.seller.displayName}. It is released only when '
-                        'you confirm delivery — or refunded to the account you '
-                        'paid from if the deal falls through.',
+                        'This goes to SafeDeal, not '
+                        '${deal.seller.displayName}. Released when you confirm '
+                        'delivery, refunded if the deal falls through.',
                         // The single most important sentence on the screen.
                       ),
                       Gap.h24,

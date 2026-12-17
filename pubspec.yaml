@@ -91,6 +91,9 @@ flutter:
     # Dart, and so the same text can be lifted verbatim onto the website.
     - assets/legal/
 
+    # Photos. Free Pexels licence; sources in docs/PHOTO_CREDITS.md.
+    - assets/images/
+
   fonts:
     - family: PlusJakartaSans
       fonts:

@@ -112,9 +112,8 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
                 'Dispute decisions and the evidence behind them',
                 'Results of your identity checks',
               ],
-              footer: 'Nigerian anti-money-laundering law requires these for '
-                  'at least 5 years. They are used for nothing else and are '
-                  'deleted when that period ends.',
+              footer: 'The law requires us to keep these for 5 years, then '
+                      'they\'re deleted.',
             ),
             Gap.h24,
             if (open.isNotEmpty) ...[
@@ -124,7 +123,7 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
                 '${open.length == 1 ? 'deal' : 'deals'}. Finish, cancel or '
                 'decline ${open.length == 1 ? 'it' : 'them'} first, so no '
                 'money is left in escrow and no one is left waiting.',
-                title: 'You cannot delete your account yet',
+                title: 'You can\'t delete your account yet',
               ),
               Gap.h12,
               for (final d in open.take(5))
@@ -164,7 +163,7 @@ class _DeleteAccountPageState extends ConsumerState<DeleteAccountPage> {
               ),
               Gap.h12,
               Text(
-                'This cannot be undone.',
+                'This can\'t be undone.',
                 textAlign: TextAlign.center,
                 style: SdType.bodySmall.copyWith(color: c.textTertiary),
               ),

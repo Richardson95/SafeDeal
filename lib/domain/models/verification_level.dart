@@ -11,7 +11,7 @@ enum VerificationLevel {
   unverified(
     tier: 0,
     title: 'Unverified',
-    requirement: 'Verify your phone and email to start transacting',
+    requirement: 'Verify your phone and email to start',
   ),
 
   /// Phone + email confirmed at sign-up. Enough to buy; buyers are never

@@ -17,7 +17,7 @@ sealed class EscrowFailure implements Exception {
 
 class DealNotFound extends EscrowFailure {
   const DealNotFound(this.reference)
-      : super('We could not find a deal with that reference.');
+      : super('No deal with that code.');
   final String reference;
 }
 
@@ -31,21 +31,20 @@ class IllegalTransition extends EscrowFailure {
 /// vendor's BVN name, so an unverified seller has nowhere to be paid.
 class SellerNotVerified extends EscrowFailure {
   const SellerNotVerified()
-      : super('Verify with your BVN before you sell. It is how we make sure '
-            'we pay the right person.');
+      : super('Verify with your BVN to sell.');
 }
 
 /// Below the smallest deal SafeDeal takes (see `FeeSchedule.minimumDeal`).
 class BelowMinimumDeal extends EscrowFailure {
   const BelowMinimumDeal(this.minimum)
-      : super('The smallest deal SafeDeal can protect is ₦5,000.');
+      : super('Minimum deal is ₦5,000.');
   final Money minimum;
 }
 
 /// The user's KYC tier does not permit a deal this large.
 class LimitExceeded extends EscrowFailure {
   const LimitExceeded(this.limit)
-      : super('This deal exceeds your current verification limit.');
+      : super('This deal is above your limit.');
   final Money limit;
 }
 
@@ -65,7 +64,7 @@ class NotAuthorisedToAdjudicate extends EscrowFailure {
 
 class EscrowNetworkFailure extends EscrowFailure {
   const EscrowNetworkFailure()
-      : super('We could not reach SafeDeal. Your money is safe — try again.');
+      : super('No connection. Your money is safe. Try again.');
 }
 
 /// The fields a user actually fills in. Kept separate from [Deal] so that a

@@ -380,7 +380,7 @@ class SdEvidenceViewer extends StatelessWidget {
               )
             : _Unavailable(
                 message: file.isVideo
-                    ? 'Video playback is not built yet.\n${file.humanSize}'
+                    ? 'Video preview coming soon\n${file.humanSize}'
                     : '${file.originalName ?? 'Document'}\n${file.humanSize}',
               ),
       ),

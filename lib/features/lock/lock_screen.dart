@@ -81,7 +81,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       case UnlockResult.unavailable:
         ref.read(appLockProvider.notifier).unlock();
       case UnlockResult.failed:
-        setState(() => _error = 'We could not verify you. Try again.');
+        setState(() => _error = 'Couldn\'t verify you. Try again.');
     }
   }
 

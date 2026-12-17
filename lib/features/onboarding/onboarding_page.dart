@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,56 +10,40 @@ import '../../design_system/design_system.dart';
 
 class _Slide {
   const _Slide({
-    required this.icon,
+    required this.photo,
     required this.title,
     required this.body,
-    required this.tint,
+    this.focus = Alignment.center,
   });
 
-  final IconData icon;
+  final String photo;
   final String title;
   final String body;
 
-  /// Resolves against the current theme, so the illustration is correct in
-  /// dark mode without a second set of assets.
-  final Color Function(SdColors) tint;
+  /// Which part of the photo to keep when it is cropped to the screen.
+  final Alignment focus;
 }
 
-/// The pitch, in three screens.
-///
-/// Written around the reader's fear rather than our feature list. Nobody wants
-/// "escrow"; they want to not get scammed by a stranger on Instagram.
 const _slides = <_Slide>[
   _Slide(
-    icon: Icons.lock_rounded,
+    photo: SdImages.onboardingPay,
     title: 'Pay without\nthe fear',
-    body:
-        'Your money goes into a secure SafeDeal account — not to the seller. '
-        'It stays there until you confirm you got exactly what you agreed on.',
-    tint: _navy,
+    body: 'Your money waits with us until you get what you ordered.',
+    focus: Alignment(0, -0.2),
   ),
   _Slide(
-    icon: Icons.verified_rounded,
-    title: 'Know who\nyou\'re dealing with',
-    body:
-        'Every account carries a Trust Score built from real completed deals, '
-        'verified identity, and dispute history. No more guessing.',
-    tint: _emerald,
+    photo: SdImages.onboardingVendor,
+    title: 'Sell to anyone.\nGet paid, always.',
+    body: 'Buyers pay upfront. You get paid the moment they confirm.',
+    focus: Alignment(-0.45, 0),
   ),
   _Slide(
-    icon: Icons.gavel_rounded,
-    title: 'If it goes wrong,\nyou\'re not alone',
-    body:
-        'Chats, photos, receipts and tracking numbers are all kept with the '
-        'deal. If there\'s a dispute, our team reviews the evidence and '
-        'decides where the money goes.',
-    tint: _gold,
+    photo: SdImages.onboardingDelivered,
+    title: 'Check it first,\nthen release',
+    body: 'Not what you ordered? Raise a dispute and we step in.',
+    focus: Alignment(0, -0.3),
   ),
 ];
-
-Color _navy(SdColors c) => c.primary;
-Color _emerald(SdColors c) => c.trustVerified;
-Color _gold(SdColors c) => c.accent;
 
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
@@ -102,68 +87,81 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   Widget build(BuildContext context) {
     final c = context.colors;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SdOverlay.onNavy,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.md, Gap.md, 0),
-              child: Row(
-                children: [
-                  const SdLogo(size: 26),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _finish,
-                    child: Text(
-                      'Skip',
-                      style: SdType.labelLarge.copyWith(
-                        color: c.textSecondary,
+            PageView.builder(
+              controller: _pageController,
+              itemCount: _slides.length,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (context, i) => _SlideView(slide: _slides[i]),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.md, Gap.md, 0),
+                child: Row(
+                  children: [
+                    const SdLogo(size: 26, inverse: true),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: _finish,
+                      child: Text(
+                        'Skip',
+                        style: SdType.labelLarge.copyWith(color: Colors.white),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.xl,
+                    0,
+                    Gap.xl,
+                    Gap.xl,
                   ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _slides.length,
-                onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (context, i) => _SlideView(slide: _slides[i]),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(Gap.xl),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      _slides.length,
-                      (i) => AnimatedContainer(
-                        duration: Motion.normal,
-                        curve: Motion.easeOut,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        height: 6,
-                        // The active dot elongates rather than merely
-                        // recolouring — readable at a glance, and it hints at
-                        // horizontal travel.
-                        width: i == _index ? 24 : 6,
-                        decoration: BoxDecoration(
-                          color: i == _index ? c.primary : c.borderStrong,
-                          borderRadius: Radii.rFull,
+                  child: Row(
+                    children: [
+                      Row(
+                        children: List.generate(
+                          _slides.length,
+                          (i) => AnimatedContainer(
+                            duration: Motion.normal,
+                            curve: Motion.easeOut,
+                            margin: const EdgeInsets.only(right: 6),
+                            height: 6,
+                            width: i == _index ? 24 : 6,
+                            decoration: BoxDecoration(
+                              color: i == _index
+                                  ? c.accent
+                                  : Colors.white.withValues(alpha: 0.4),
+                              borderRadius: Radii.rFull,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const Spacer(),
+                      SizedBox(
+                        width: 160,
+                        child: SdButton(
+                          label: _isLast ? 'Get started' : 'Next',
+                          variant: SdButtonVariant.onDark,
+                          onPressed: _next,
+                          trailingIcon:
+                              _isLast ? null : Icons.arrow_forward_rounded,
+                        ),
+                      ),
+                    ],
                   ),
-                  Gap.h24,
-                  SdButton(
-                    label: _isLast ? 'Get started' : 'Continue',
-                    onPressed: _next,
-                    trailingIcon:
-                        _isLast ? null : Icons.arrow_forward_rounded,
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -180,68 +178,43 @@ class _SlideView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final tint = slide.tint(c);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Gap.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Halo(tint: tint, icon: slide.icon),
-          Gap.h48,
-          Text(
-            slide.title,
-            style: SdType.displayMedium.copyWith(color: c.textPrimary),
-          ),
-          Gap.h16,
-          Text(
-            slide.body,
-            style: SdType.bodyLarge.copyWith(
-              color: c.textSecondary,
-              height: 1.6,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        SdPhoto(
+          slide.photo,
+          alignment: slide.focus,
+          scrim: true,
+          scrimStrength: 0.9,
+          topScrim: true,
+        ),
+        SafeArea(
+          child: Padding(
+            // Clears the dots and button row pinned below.
+            padding: const EdgeInsets.fromLTRB(Gap.xl, 0, Gap.xl, 104),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  slide.title,
+                  style: SdType.displayMedium.copyWith(
+                    color: Colors.white,
+                    height: 1.1,
+                  ),
+                ),
+                Gap.h12,
+                Text(
+                  slide.body,
+                  style: SdType.bodyLarge.copyWith(
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
-
-/// Concentric rings around a tinted icon. Cheap to draw, reads as "protected",
-/// and avoids the cartoon illustrations the brand explicitly rules out.
-class _Halo extends StatelessWidget {
-  const _Halo({required this.tint, required this.icon});
-
-  final Color tint;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 168,
-      width: 168,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          _ring(168, tint.withValues(alpha: 0.06)),
-          _ring(128, tint.withValues(alpha: 0.10)),
-          _ring(88, tint.withValues(alpha: 0.16)),
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-            child: Icon(icon, size: 28, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _ring(double size, Color color) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
 }

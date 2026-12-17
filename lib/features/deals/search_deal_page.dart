@@ -70,7 +70,7 @@ class _SearchDealPageState extends ConsumerState<SearchDealPage> {
     } on DealNotFound {
       if (mounted) {
         setState(
-          () => _error = 'No deal with that reference. Check it and try again.',
+          () => _error = 'No deal with that code. Check it and try again.',
         );
       }
     } on EscrowFailure catch (e) {
@@ -99,8 +99,7 @@ class _SearchDealPageState extends ConsumerState<SearchDealPage> {
             ),
             Gap.h8,
             Text(
-              'Every deal has a short code like SD-7K2M9P. Ask the other party '
-              'for theirs.',
+              'Ask the other side for their deal code, like SD-7K2M9P.',
               style: SdType.bodyMedium.copyWith(color: c.textSecondary),
             ),
             Gap.h24,

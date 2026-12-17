@@ -92,8 +92,7 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
       case 1:
         final t = Validate.notEmpty(_title.text, 'a short title');
         final d = _description.text.trim().length < 20
-            ? 'Describe what is being exchanged, in at least 20 characters. '
-                'This is what a dispute agent reads first.'
+            ? 'Add a bit more detail (20+ characters).'
             : null;
         setState(() {
           _titleError = t;
@@ -106,8 +105,7 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
         if (amount == null || amount.isZero) {
           err = 'Enter the agreed amount';
         } else if (amount < FeeSchedule.minimumDeal) {
-          err = 'The smallest deal SafeDeal can protect is '
-              '${FeeSchedule.minimumDeal.formatTidy()}.';
+          err = 'Minimum deal is ${FeeSchedule.minimumDeal.formatTidy()}.';
         } else if (_limit != null && amount > _limit!) {
           err = 'Above your ${_limit!.formatTidy()} limit. '
               'Verify with your BVN to raise it.';
@@ -167,8 +165,7 @@ class _CreateDealPageState extends ConsumerState<CreateDealPage> {
       context,
       title: 'Create this deal?',
       message:
-          'We will send the terms to ${_contact.text.trim()}. Nothing moves '
-          'until they accept and the buyer deposits.',
+          'Terms sent to ${_contact.text.trim()}.',
       confirmLabel: 'Send the terms',
       icon: Icons.handshake_rounded,
       details: [
@@ -389,11 +386,11 @@ class _RoleStep extends StatelessWidget {
   Widget build(BuildContext context) {
     return _StepBody(
       title: 'Are you buying\nor selling?',
-      hint: 'This decides who deposits the money and who delivers.',
+      hint: 'Who pays, and who delivers.',
       children: [
         SdSelectCard(
           title: "I'm buying",
-          subtitle: 'I pay into escrow and receive the goods or service.',
+          subtitle: 'I pay and receive the item or service.',
           icon: Icons.shopping_bag_outlined,
           selected: isBuyer,
           onTap: () => onRole(true),
@@ -401,7 +398,7 @@ class _RoleStep extends StatelessWidget {
         Gap.h12,
         SdSelectCard(
           title: "I'm selling",
-          subtitle: 'I deliver, and get paid once the buyer confirms.',
+          subtitle: 'I deliver and get paid.',
           icon: Icons.storefront_outlined,
           selected: !isBuyer,
           onTap: () => onRole(false),
@@ -411,8 +408,7 @@ class _RoleStep extends StatelessWidget {
           SdBanner(
             title: 'Verify with your BVN to sell',
             message:
-                'Buyers pay into escrow trusting that a real, named '
-                'person will deliver. It takes about a minute.',
+                'It takes about a minute.',
             icon: Icons.verified_user_outlined,
             background: context.colors.warningSubtle,
             foreground: context.colors.onWarningSubtle,
@@ -471,7 +467,7 @@ class _WhatStep extends StatelessWidget {
         SdTextField(
           label: 'Title',
           hint: switch (category) {
-            DealCategory.physicalGoods => 'iPhone 15 Pro Max — 256GB',
+            DealCategory.physicalGoods => 'iPhone 15 Pro Max, 256GB',
             DealCategory.freelanceService => 'Brand identity & logo system',
             DealCategory.vehicle => 'Toyota Corolla 2015',
             DealCategory.realEstate => '2-bedroom flat, Lekki Phase 1',
@@ -487,20 +483,18 @@ class _WhatStep extends StatelessWidget {
         Gap.h20,
         SdTextField(
           label: 'Description',
-          hint: 'Condition, colour, deadlines, what "done" looks like, who '
-              'pays for delivery…',
+          hint: 'Condition, colour, size, who pays delivery…',
           controller: description,
           errorText: descriptionError,
           onChanged: (_) => onChanged(),
           maxLines: 6,
           maxLength: 1000,
-          helper: 'If this deal is ever disputed, our team reads this first.',
+          helper: 'Used if there\'s ever a dispute.',
         ),
         Gap.h20,
         SdBanner.ai(
           context,
-          'Deals with a specific, measurable description are resolved twice as '
-          'fast when something goes wrong.',
+          'Clear details settle disputes faster.',
           title: 'Write it like a contract',
         ),
       ],
@@ -538,8 +532,8 @@ class _AmountStep extends StatelessWidget {
 
     return _StepBody(
       title: 'How much\nis the deal worth?',
-      hint: 'The agreed price, before our fee. At least '
-          '${FeeSchedule.minimumDeal.formatTidy()}.',
+      hint: 'Price before our fee. Minimum '
+            '${FeeSchedule.minimumDeal.formatTidy()}.',
       children: [
         SdMoneyField(
           controller: controller,
@@ -564,8 +558,7 @@ class _AmountStep extends StatelessWidget {
         ),
         Gap.h8,
         Text(
-          'Split 50/50 unless you agree otherwise. The other side sees this '
-          'and agrees to it when they accept.',
+          'Split 50/50 by default.',
           style: SdType.bodySmall.copyWith(color: c.textSecondary, height: 1.5),
         ),
         Gap.h12,
@@ -635,7 +628,7 @@ class _WhoStep extends StatelessWidget {
 
     return _StepBody(
       title: isBuyer ? 'Who are you\nbuying from?' : 'Who are you\nselling to?',
-      hint: 'We will send them the terms. They do not need an account yet.',
+      hint: 'They don\'t need an account yet.',
       children: [
         SdTextField(
           label: 'Email or phone number',
@@ -653,8 +646,7 @@ class _WhoStep extends StatelessWidget {
         ),
         Gap.h8,
         Text(
-          'When the item or service will reach the buyer. If it has not '
-          'arrived 48 hours after this date, the buyer can be refunded.',
+          'Not delivered 48 hours after this? The buyer can get a refund.',
           style: SdType.bodySmall.copyWith(color: c.textSecondary, height: 1.5),
         ),
         Gap.h12,
@@ -680,9 +672,7 @@ class _WhoStep extends StatelessWidget {
         ),
         Gap.h8,
         Text(
-          'How long the buyer has to check the goods before the payment '
-          'releases automatically. This protects the seller from a buyer who '
-          'simply never presses the button.',
+          'Time the buyer has to check before payment releases automatically.',
           style: SdType.bodySmall.copyWith(color: c.textSecondary, height: 1.5),
         ),
         Gap.h16,

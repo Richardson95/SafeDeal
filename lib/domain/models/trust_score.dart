@@ -4,10 +4,10 @@ import 'verification_level.dart';
 
 /// How much confidence a stranger should place in this account.
 enum TrustBand {
-  atRisk('At risk', 'Recent disputes or very little history'),
-  building('Building trust', 'New account, still establishing a record'),
-  reliable('Reliable', 'A consistent history of completed deals'),
-  excellent('Excellent', 'An exceptional, long-standing track record');
+  atRisk('At risk', 'Recent disputes or little history'),
+  building('Building trust', 'New account'),
+  reliable('Reliable', 'Steady record of completed deals'),
+  excellent('Excellent', 'Long, excellent track record');
 
   const TrustBand(this.label, this.summary);
   final String label;

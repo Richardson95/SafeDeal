@@ -148,8 +148,7 @@ class _DealChatPageState extends ConsumerState<DealChatPage> {
                       icon: Icons.chat_bubble_outline_rounded,
                       title: 'No messages yet',
                       message:
-                          'Agree the details here so there is a record of what '
-                          'was promised.',
+                          'Agree the details here. It\'s all on record.',
                     );
                   }
                   return ListView.builder(
@@ -220,7 +219,7 @@ class _Composer extends StatelessWidget {
                 tooltip: 'Attach evidence',
                 onPressed: () => SdSnack.info(
                   context,
-                  'File attachments arrive with the evidence uploader.',
+                  'Attachments are coming soon.',
                 ),
                 icon: Icon(Icons.attach_file_rounded, color: c.textSecondary),
               ),

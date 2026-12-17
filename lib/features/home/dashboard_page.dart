@@ -80,17 +80,6 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Toggle theme',
-                          onPressed: () =>
-                              ref.read(themeModeProvider.notifier).toggle(),
-                          icon: Icon(
-                            context.isDarkMode
-                                ? Icons.light_mode_rounded
-                                : Icons.dark_mode_rounded,
-                            color: c.textSecondary,
-                          ),
-                        ),
                         const SdNotificationBell(),
                       ],
                     ),
@@ -139,25 +128,20 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                   ),
                 ),
 
-                if (user.verification.next != null)
+                // Buyers who could sell get a photo prompt; everyone else
+                // has the Verify shortcut above and needs nothing louder.
+                if (!user.verification.canSell)
                   SliverPadding(
                     padding:
                         const EdgeInsets.fromLTRB(Gap.xl, Gap.xl, Gap.xl, 0),
                     sliver: SliverToBoxAdapter(
-                      child: GestureDetector(
+                      child: SdPhotoCard(
+                        asset: SdImages.vendorBoxes,
+                        alignment: const Alignment(0.3, -0.2),
+                        title: 'Start selling',
+                        subtitle: 'Verify with your BVN to get paid.',
+                        actionLabel: 'Verify now',
                         onTap: () => context.push(SdRoute.verification.path),
-                        child: SdBanner.escrow(
-                          context,
-                          // limitDescription already reads "Up to ₦2M per
-                          // deal"; do not prefix it, and do not lowercase it —
-                          // that turns the compact "₦2M" into "₦2m".
-                          user.verification.canSell
-                              ? '${user.verification.limitDescription}. Upgrade '
-                                    'to ${user.verification.next!.title} to raise '
-                                    'your limit.'
-                              : '${user.verification.limitDescription}. Verify '
-                                    'with your BVN to sell, or to buy more.',
-                        ),
                       ),
                     ),
                   ),
@@ -196,7 +180,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                       padding: const EdgeInsets.all(Gap.xl),
                       child: SdBanner.danger(
                         context,
-                        'We could not load your deals. Pull to try again.',
+                        'Couldn\'t load your deals. Pull to retry.',
                       ),
                     ),
                   ),
@@ -208,10 +192,9 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                           padding: const EdgeInsets.only(top: Gap.xxxl),
                           child: SdEmptyState(
                             icon: Icons.handshake_rounded,
+                            photo: SdImages.deliveryHandover,
                             title: 'No deals yet',
-                            message:
-                                'Create your first deal and we will hold the '
-                                'money until both sides are happy.',
+                            message: 'Your first safe deal is one tap away.',
                             actionLabel: 'Create a deal',
                             onAction: () => context.push(SdRoute.newDeal.path),
                           ),

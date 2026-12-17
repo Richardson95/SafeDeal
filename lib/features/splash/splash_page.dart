@@ -52,10 +52,18 @@ class _SplashPageState extends ConsumerState<SplashPage>
     );
 
     final seenOnboarding = await ref.read(onboardingSeenProvider.future);
+    if (!mounted) return;
+
+    // Decode the welcome and onboarding photos while the mark animates.
+    // Started after the first await: initState is too early to read the
+    // screen's pixel ratio. Failure only means a photo fades in later.
+    final photos = SdImages.precache(context).catchError((_) => <void>[]);
+
     // Force the auth stream to produce its first value before we route.
     final user = await ref.read(authStateProvider.future);
 
     await minimumDwell;
+    await photos.timeout(const Duration(seconds: 1), onTimeout: () => []);
     if (!mounted) return;
 
     final destination = switch ((user != null, seenOnboarding)) {

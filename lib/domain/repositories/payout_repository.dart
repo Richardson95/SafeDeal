@@ -11,7 +11,7 @@ sealed class PayoutFailure implements Exception {
 /// The bank has no account with that number.
 class AccountNotFound extends PayoutFailure {
   const AccountNotFound()
-    : super('We could not find that account. Check the number and bank.');
+    : super('Account not found. Check the number and bank.');
 }
 
 /// The account exists but belongs to someone else.
@@ -22,8 +22,7 @@ class AccountNotFound extends PayoutFailure {
 class NameMismatch extends PayoutFailure {
   const NameMismatch(this.accountName)
     : super(
-        'This account is not in your name. You can only be paid into '
-        'an account that is.',
+        'This account isn\'t in your name.',
       );
   final String accountName;
 }
@@ -39,14 +38,13 @@ class NotVerifiedForPayouts extends PayoutFailure {
 class LastPayoutAccount extends PayoutFailure {
   const LastPayoutAccount()
     : super(
-        'Add another account before removing this one. SafeDeal needs '
-        'somewhere to pay you.',
+        'Add another account before removing this one.',
       );
 }
 
 class PayoutNetworkFailure extends PayoutFailure {
   const PayoutNetworkFailure()
-    : super('We could not reach SafeDeal. Nothing was changed — try again.');
+    : super('No connection. Nothing was changed. Try again.');
 }
 
 /// A bank SafeDeal can pay into. [code] is the payment partner's bank code.

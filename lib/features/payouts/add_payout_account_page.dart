@@ -131,8 +131,7 @@ class _AddPayoutAccountPageState extends ConsumerState<AddPayoutAccountPage> {
             padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xxl),
             children: [
               Text(
-                'The account must be in the name on your BVN. SafeDeal never '
-                'pays into anyone else\'s account.',
+                'Must be in the name on your BVN.',
                 style: SdType.bodyMedium.copyWith(color: c.textSecondary),
               ),
               Gap.h24,
@@ -184,8 +183,7 @@ class _AddPayoutAccountPageState extends ConsumerState<AddPayoutAccountPage> {
               else if (name != null)
                 SdBanner.danger(
                   context,
-                  'This account belongs to $name. You can only be paid into '
-                  'an account in your own name.',
+                  'This account belongs to $name, not you.',
                   title: 'Not your account',
                 ),
               Gap.h32,

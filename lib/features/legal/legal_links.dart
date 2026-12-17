@@ -21,6 +21,7 @@ class SdLegalLinks extends StatefulWidget {
     this.trailing = '.',
     this.textAlign = TextAlign.center,
     this.style,
+    this.linkColor,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class SdLegalLinks extends StatefulWidget {
   final String trailing;
   final TextAlign textAlign;
   final TextStyle? style;
+
+  /// Defaults to the theme's link colour. Pass white over photos.
+  final Color? linkColor;
 
   @override
   State<SdLegalLinks> createState() => _SdLegalLinksState();
@@ -67,13 +71,13 @@ class _SdLegalLinksState extends State<SdLegalLinks> {
         SdType.bodySmall.copyWith(color: c.textTertiary, height: 1.5);
 
     final link = base.copyWith(
-      color: c.textLink,
+      color: widget.linkColor ?? c.textLink,
       fontWeight: FontWeight.w600,
       // Underlined, not just coloured. A blue word is a convention; an
       // underline is the only cue that survives a colourblind reader, a dark
       // theme, and a cheap screen in bright sun.
       decoration: TextDecoration.underline,
-      decorationColor: c.textLink,
+      decorationColor: widget.linkColor ?? c.textLink,
     );
 
     return Text.rich(

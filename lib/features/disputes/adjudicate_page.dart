@@ -100,7 +100,7 @@ class _AdjudicatePageState extends ConsumerState<AdjudicatePage> {
       );
       if (result != UnlockResult.success) {
         if (mounted && result != UnlockResult.cancelled) {
-          SdSnack.error(context, 'We could not verify you. Nothing was ruled.');
+          SdSnack.error(context, 'Couldn\'t verify you. Nothing was ruled.');
         }
         return;
       }
@@ -150,13 +150,13 @@ class _AdjudicatePageState extends ConsumerState<AdjudicatePage> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(Gap.xl),
-            child: SdBanner.danger(context, 'We could not load this deal.'),
+            child: SdBanner.danger(context, 'Couldn\'t load this deal.'),
           ),
           data: (deal) => disputeAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Padding(
               padding: const EdgeInsets.all(Gap.xl),
-              child: SdBanner.danger(context, 'We could not load the dispute.'),
+              child: SdBanner.danger(context, 'Couldn\'t load the dispute.'),
             ),
             data: (dispute) {
               if (dispute == null) {

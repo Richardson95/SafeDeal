@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_colors.dart';
 import '../core/theme/app_dimens.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_typography.dart';
@@ -18,6 +19,17 @@ extension _CategoryIcon on DealCategory {
         DealCategory.realEstate => Icons.apartment_rounded,
         DealCategory.construction => Icons.construction_rounded,
         DealCategory.other => Icons.handshake_rounded,
+      };
+
+  /// Each category gets its own tint, so a list reads at a glance instead of
+  /// as a column of identical grey boxes.
+  (Color, Color) tint(SdColors c) => switch (this) {
+        DealCategory.physicalGoods => (c.infoSubtle, c.onInfoSubtle),
+        DealCategory.freelanceService => (c.aiSubtle, c.onAiSubtle),
+        DealCategory.vehicle => (c.warningSubtle, c.onWarningSubtle),
+        DealCategory.realEstate => (c.secondarySubtle, c.onSecondarySubtle),
+        DealCategory.construction => (c.accentSubtle, c.onAccentSubtle),
+        DealCategory.other => (c.primarySubtle, c.onPrimarySubtle),
       };
 }
 
@@ -51,16 +63,16 @@ class SdDealCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: c.surfaceSunken,
-                  borderRadius: Radii.rSm,
+                  color: deal.category.tint(c).$1,
+                  borderRadius: Radii.rMd,
                 ),
                 child: Icon(
                   deal.category.icon,
-                  size: Sizes.iconMd,
-                  color: c.textSecondary,
+                  size: Sizes.iconLg,
+                  color: deal.category.tint(c).$2,
                 ),
               ),
               Gap.w12,

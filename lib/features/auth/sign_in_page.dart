@@ -101,14 +101,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Welcome back',
-                    style: SdType.displayMedium.copyWith(color: c.textPrimary),
-                  ),
-                  Gap.h8,
-                  Text(
-                    'Sign in to check on your deals.',
-                    style: SdType.bodyLarge.copyWith(color: c.textSecondary),
+                  const SdPhotoCard(
+                    asset: SdImages.onboardingDelivered,
+                    alignment: Alignment(0, -0.35),
+                    height: 190,
+                    title: 'Welcome back',
+                    subtitle: 'Sign in to check on your deals.',
                   ),
                   Gap.h32,
                   SdTextField.email(

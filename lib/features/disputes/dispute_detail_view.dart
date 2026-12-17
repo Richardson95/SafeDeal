@@ -71,8 +71,7 @@ class _DisputeDetailViewState extends ConsumerState<DisputeDetailView> {
       context,
       title: 'Withdraw your dispute?',
       message:
-          'The funds unfreeze and the deal continues from where it left off. '
-          'You can open a new dispute later if you need to.',
+          'The deal picks up where it left off.',
       confirmLabel: 'Withdraw dispute',
       icon: Icons.undo_rounded,
       variant: SdButtonVariant.danger,
@@ -208,9 +207,8 @@ class _DisputeDetailViewState extends ConsumerState<DisputeDetailView> {
               Gap.h24,
               SdBanner.ai(
                 context,
-                'Our team reads the deal description, every message, and every '
-                'file both sides submitted. Rulings usually land within 3 '
-                'working days of the evidence window closing.',
+                'We review everything both sides sent. Most rulings take 3 '
+                'working days.',
                 title: 'How this gets decided',
               ),
 

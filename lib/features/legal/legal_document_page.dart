@@ -57,7 +57,7 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
               padding: const EdgeInsets.all(Gap.xl),
               child: SdBanner.danger(
                 context,
-                'We could not open this document.',
+                'Couldn\'t open this document.',
               ),
             );
           }
@@ -75,7 +75,7 @@ class _LegalDocumentPageState extends State<LegalDocumentPage> {
                 context,
                 'This document is a placeholder pending review by counsel. It '
                 'is not a legal agreement and does not bind you or SafeDeal.',
-                title: 'Draft — not legally binding',
+                title: 'Draft, not legally binding',
               ),
               Gap.h24,
               ..._MarkdownLite.render(context, snapshot.data!),

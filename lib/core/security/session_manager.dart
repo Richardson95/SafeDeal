@@ -17,7 +17,7 @@ enum LockReason {
 
   /// App was in the background long enough that we can't vouch for who is
   /// holding the phone now.
-  backgrounded('Welcome back — unlock to continue'),
+  backgrounded('Welcome back. Unlock to continue.'),
 
   /// Explicit user action.
   manual('Locked');

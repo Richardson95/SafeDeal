@@ -54,14 +54,14 @@ class NotificationsPage extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Padding(
           padding: const EdgeInsets.all(Gap.xl),
-          child: SdBanner.danger(context, 'We could not load notifications.'),
+          child: SdBanner.danger(context, 'Couldn\'t load notifications.'),
         ),
         data: (items) {
           if (items.isEmpty) {
             return const SdEmptyState(
               icon: Icons.notifications_none_rounded,
               title: 'Nothing new',
-              message: 'Updates about your deals and money will appear here.',
+              message: 'Deal and payment updates show up here.',
             );
           }
 

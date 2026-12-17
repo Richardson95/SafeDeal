@@ -30,13 +30,12 @@ class PickCancelled extends PickFailure {
 class PickPermissionDenied extends PickFailure {
   const PickPermissionDenied()
       : super(
-          'SafeDeal needs permission to use that. Enable it in your phone '
-          'settings, then try again.',
+          'Allow access in your phone settings, then try again.',
         );
 }
 
 class PickFailed extends PickFailure {
-  const PickFailed() : super('We could not open that. Try another file.');
+  const PickFailed() : super('Couldn\'t open that. Try another file.');
 }
 
 /// Wraps `image_picker` and `file_picker`.

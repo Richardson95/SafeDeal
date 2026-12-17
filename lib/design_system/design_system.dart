@@ -25,6 +25,7 @@ export 'sd_escrow_stepper.dart';
 export 'sd_feedback.dart';
 export 'sd_logo.dart';
 export 'sd_money_field.dart';
+export 'sd_photo.dart';
 export 'sd_selection.dart';
 export 'sd_status_pill.dart';
 export 'sd_text_field.dart';

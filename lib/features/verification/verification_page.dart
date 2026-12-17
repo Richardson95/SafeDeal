@@ -54,22 +54,16 @@ class _VerificationPageState extends ConsumerState<VerificationPage> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.sm, Gap.xl, Gap.xxxl),
           children: [
-            Text(
-              'Verify to sell,\nor to buy more',
-              style: SdType.displayMedium.copyWith(color: c.textPrimary),
+            const SdPhotoCard(
+              asset: SdImages.verifyPortrait,
+              alignment: Alignment(0.2, -0.3),
+              height: 200,
+              title: 'Verify to sell',
+              subtitle: 'Or to buy above ₦100,000. Takes a minute.',
             ),
-            Gap.h8,
-            Text(
-              'Buying needs nothing more than your account, for deals up to '
-              '₦100,000. To sell, or to buy above that, verify with your BVN. '
-              'It is how buyers know a real, named person is on the other end.',
-              style: SdType.bodyLarge.copyWith(
-                color: c.textSecondary,
-                height: 1.55,
-              ),
-            ),
-            Gap.h32,
-            for (final level in VerificationLevel.values) ...[
+            Gap.h24,
+            // "Unverified" is not a step anyone works towards; leave it out.
+            for (final level in VerificationLevel.values.skip(1)) ...[
               _LevelCard(
                 level: level,
                 current: user.verification,
@@ -78,12 +72,19 @@ class _VerificationPageState extends ConsumerState<VerificationPage> {
               Gap.h12,
             ],
             Gap.h16,
-            SdBanner.ai(
-              context,
-              'Your BVN and selfie go straight to our verification partner. '
-              'SafeDeal never stores your BVN or your selfie, and no one you '
-              'deal with ever sees them.',
-              title: 'What happens to your BVN',
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lock_rounded, size: Sizes.iconSm, color: c.textTertiary),
+                Gap.w8,
+                Expanded(
+                  child: Text(
+                    'We never store your BVN or selfie, and nobody you deal '
+                    'with sees them.',
+                    style: SdType.bodySmall.copyWith(color: c.textTertiary),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -193,7 +194,7 @@ class _LevelCard extends StatelessWidget {
             ] else ...[
               Gap.h12,
               Text(
-                'Complete the previous level first.',
+                'Finish the level above first.',
                 style: SdType.bodySmall.copyWith(color: c.textTertiary),
               ),
             ],
@@ -274,8 +275,7 @@ class _IdentityFlowState extends ConsumerState<_IdentityFlow> {
               ),
               Gap.h8,
               Text(
-                'Takes about a minute. Dial *565*0# on the phone linked to '
-                'your bank if you do not know your BVN.',
+                'Don\'t know it? Dial *565*0# from the phone linked to your bank.',
                 style: SdType.bodyMedium.copyWith(color: c.textSecondary),
               ),
               Gap.h24,
@@ -390,8 +390,7 @@ class _BusinessFlowState extends ConsumerState<_BusinessFlow> {
               ),
               Gap.h8,
               Text(
-                'Verified businesses get the gold badge, priority dispute '
-                'handling, and no preset transaction ceiling.',
+                'Gold badge, faster disputes, no deal limit.',
                 style: SdType.bodyMedium.copyWith(color: c.textSecondary),
               ),
               Gap.h24,

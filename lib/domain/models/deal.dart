@@ -18,7 +18,7 @@ import 'verification_level.dart';
 enum DealCategory {
   physicalGoods('Physical goods', 'Phones, laptops, electronics, clothing'),
   freelanceService('Freelance service', 'Design, code, writing, video, ads'),
-  vehicle('Vehicle', 'Cars, bikes, parts — pending inspection'),
+  vehicle('Vehicle', 'Cars, bikes and parts'),
   realEstate('Property', 'Land, rent, agency fees, documents'),
   construction('Construction', 'Milestone-based project payments'),
   other('Other', 'Anything else two people agree on');

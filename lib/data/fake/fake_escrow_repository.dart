@@ -701,7 +701,7 @@ class FakeEscrowRepository implements EscrowRepository {
       Deal(
         id: 'deal_1',
         reference: 'SD-7K2M9P',
-        title: 'iPhone 15 Pro Max — 256GB',
+        title: 'iPhone 15 Pro Max, 256GB',
         description:
             'Space Black, unlocked, 94% battery health. Includes original box '
             'and charger. Buyer inspects on delivery in Ikeja.',
@@ -736,7 +736,7 @@ class FakeEscrowRepository implements EscrowRepository {
       Deal(
         id: 'deal_3',
         reference: 'SD-9LM4TR',
-        title: 'Toyota Corolla 2015 — pending inspection',
+        title: 'Toyota Corolla 2015, pending inspection',
         description:
             'Registered, first body. Release contingent on the mechanic report '
             'from AutoCheck Lagos.',
@@ -756,7 +756,7 @@ class FakeEscrowRepository implements EscrowRepository {
       Deal(
         id: 'deal_4',
         reference: 'SD-2WD6HK',
-        title: 'MacBook Air M2 — 512GB',
+        title: 'MacBook Air M2, 512GB',
         description:
             'Seller shipped a 256GB unit, not the 512GB we agreed. Evidence '
             'uploaded: chat log, listing screenshot, unboxing video.',
@@ -794,7 +794,7 @@ class FakeEscrowRepository implements EscrowRepository {
       Deal(
         id: 'deal_6',
         reference: 'SD-8NC5JQ',
-        title: 'Mini flat — Yaba (annual rent)',
+        title: 'Mini flat, Yaba (annual rent)',
         description:
             'Rent held in escrow until the tenancy agreement is signed and '
             'keys are handed over.',
@@ -816,7 +816,7 @@ class FakeEscrowRepository implements EscrowRepository {
       Deal(
         id: 'deal_7',
         reference: 'SD-3PV8KW',
-        title: 'Ankara fabric — 6 yards x 4',
+        title: 'Ankara fabric, 6 yards x 4',
         description:
             'Four 6-yard bundles of Ankara print fabric, as shown in the '
             'Instagram post. Delivery to Surulere by dispatch rider.',

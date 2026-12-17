@@ -38,13 +38,13 @@ class OpenDisputePage extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(Gap.xl),
-            child: SdBanner.danger(context, 'We could not load this deal.'),
+            child: SdBanner.danger(context, 'Couldn\'t load this deal.'),
           ),
           data: (deal) => disputeAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Padding(
               padding: const EdgeInsets.all(Gap.xl),
-              child: SdBanner.danger(context, 'We could not load the dispute.'),
+              child: SdBanner.danger(context, 'Couldn\'t load the dispute.'),
             ),
             data: (dispute) => dispute != null
                 ? DisputeDetailView(deal: deal, dispute: dispute)
@@ -115,8 +115,7 @@ class _OpenDisputeFormState extends ConsumerState<_OpenDisputeForm> {
     if (desc.length < 30) {
       setState(
         () => _descriptionError =
-            'Explain what happened in at least 30 characters. An agent decides '
-            'where the money goes based on this.',
+            'Tell us what happened (30+ characters).',
       );
       return;
     }
@@ -125,9 +124,7 @@ class _OpenDisputeFormState extends ConsumerState<_OpenDisputeForm> {
       context,
       title: 'Open a dispute?',
       message:
-          'The funds freeze immediately. Neither you nor '
-          '${widget.deal.counterparty.displayName} can move them until our '
-          'team rules on the evidence.',
+          'The money freezes until we decide.',
       confirmLabel: 'Open dispute',
       icon: Icons.gavel_rounded,
       variant: SdButtonVariant.danger,
@@ -181,8 +178,7 @@ class _OpenDisputeFormState extends ConsumerState<_OpenDisputeForm> {
             children: [
               SdBanner.warning(
                 context,
-                'Your money stays frozen while we review. Most problems are '
-                'solved faster by messaging the other party first.',
+                'Tip: messaging the other side first is usually faster.',
                 title: 'Before you open a dispute',
               ),
               Gap.h24,

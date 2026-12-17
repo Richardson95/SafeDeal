@@ -46,7 +46,7 @@ class AdjudicationQueuePage extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Padding(
             padding: const EdgeInsets.all(Gap.xl),
-            child: SdBanner.danger(context, 'We could not load the queue.'),
+            child: SdBanner.danger(context, 'Couldn\'t load the queue.'),
           ),
           data: (queue) {
             if (queue.isEmpty) {

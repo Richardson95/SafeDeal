@@ -24,6 +24,13 @@ enum SdButtonVariant {
 
   /// Red. Destructive and irreversible: "Open dispute", "Cancel deal".
   danger,
+
+  /// Gold. The main action over a photo or the navy hero, where navy would
+  /// disappear into the dark.
+  onDark,
+
+  /// White outline. The second action over a photo or the navy hero.
+  outlineOnDark,
 }
 
 enum SdButtonSize { small, medium, large }
@@ -122,6 +129,17 @@ class _SdButtonState extends State<SdButton> {
             fill: c.error,
             pressedFill: c.error,
             foreground: c.onError,
+          ),
+        SdButtonVariant.onDark => _Palette(
+            fill: c.accent,
+            pressedFill: c.accentEmphasis,
+            foreground: c.onAccent,
+          ),
+        SdButtonVariant.outlineOnDark => _Palette(
+            fill: Colors.white.withValues(alpha: 0.08),
+            pressedFill: Colors.white.withValues(alpha: 0.18),
+            foreground: Colors.white,
+            border: Colors.white.withValues(alpha: 0.6),
           ),
       };
 

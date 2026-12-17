@@ -112,7 +112,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       switch (e) {
         case InvalidOtp():
           setState(() {
-            _codeError = 'That code is not correct. Check it and try again.';
+            _codeError = 'Wrong code. Try again.';
             _code.clear();
           });
         case OtpExpired():
@@ -188,8 +188,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         ),
         Gap.h8,
         Text(
-          'Enter your email. If an account exists, we will send a 6-digit code '
-          'to reset your password.',
+          'Enter your email and we\'ll send you a reset code.',
           style: SdType.bodyLarge.copyWith(color: c.textSecondary),
         ),
         Gap.h32,

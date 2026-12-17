@@ -34,27 +34,22 @@ class PayoutAccountsPage extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Padding(
             padding: const EdgeInsets.all(Gap.xl),
-            child: SdBanner.danger(context, 'We could not load your accounts.'),
+            child: SdBanner.danger(context, 'Couldn\'t load your accounts.'),
           ),
           data: (accounts) => !canSell
               ? SdEmptyState(
                   icon: Icons.verified_user_outlined,
+                  photo: SdImages.vendorBoxes,
                   title: 'Only needed if you sell',
-                  message:
-                      'Buying needs no bank account: if a deal is '
-                      'refunded, the money goes back to the account you paid '
-                      'from. To sell and get paid, verify with your BVN first.',
+                  message: 'Verify with your BVN to start selling.',
                   actionLabel: 'Verify with BVN',
                   onAction: () => context.push(SdRoute.verification.path),
                 )
               : accounts.isEmpty
               ? SdEmptyState(
                   icon: Icons.account_balance_rounded,
-                  title: 'Add where you get paid',
-                  message:
-                      'When a deal completes, SafeDeal sends the money '
-                      'straight to this account. It must be in the name on '
-                      'your BVN.',
+                  title: 'Add your bank account',
+                  message: 'It must be in the name on your BVN.',
                   actionLabel: 'Add bank account',
                   onAction: () => context.push(SdRoute.addPayoutAccount.path),
                 )
@@ -67,8 +62,7 @@ class PayoutAccountsPage extends ConsumerWidget {
                   ),
                   children: [
                     Text(
-                      'When a deal completes, SafeDeal pays the money straight '
-                      'into your default account.',
+                      'You\'re paid into your default account.',
                       style: SdType.bodyMedium.copyWith(color: c.textSecondary),
                     ),
                     Gap.h20,
@@ -189,7 +183,7 @@ Future<bool> confirmIdentity(
   final result = await gate.authenticate(reason: reason);
   if (result == UnlockResult.success) return true;
   if (context.mounted && result != UnlockResult.cancelled) {
-    SdSnack.error(context, 'We could not verify you. Nothing was changed.');
+    SdSnack.error(context, 'Couldn\'t verify you. Nothing was changed.');
   }
   return false;
 }

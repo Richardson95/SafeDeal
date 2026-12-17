@@ -130,17 +130,12 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Create your\naccount',
-                    style: SdType.displayMedium.copyWith(color: c.textPrimary),
-                  ),
-                  Gap.h8,
-                  Text(
-                    _asVendor ?? false
-                        ? 'It takes about two minutes. Vendors verify with '
-                            'their BVN and a selfie right after sign-up.'
-                        : 'It takes about a minute.',
-                    style: SdType.bodyLarge.copyWith(color: c.textSecondary),
+                  const SdPhotoCard(
+                    asset: SdImages.onboardingVendor,
+                    alignment: Alignment(-0.45, -0.2),
+                    height: 170,
+                    title: 'Create your account',
+                    subtitle: 'It takes about a minute.',
                   ),
                   Gap.h32,
                   Text(
@@ -152,8 +147,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                   Gap.h12,
                   SdSelectCard(
                     title: "I'm buying",
-                    subtitle: 'Pay safely for things you buy. Nothing to '
-                        'verify for deals up to ₦100,000.',
+                    subtitle: 'No ID needed for deals up to ₦100,000.',
                     icon: Icons.shopping_bag_outlined,
                     selected: _asVendor == false,
                     onTap: () => setState(() {
@@ -164,8 +158,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                   Gap.h12,
                   SdSelectCard(
                     title: "I'm a vendor",
-                    subtitle: 'Sell and get paid. Needs your BVN and a selfie. '
-                        'You can still buy too.',
+                    subtitle: 'Needs your BVN and a selfie. You can buy too.',
                     icon: Icons.storefront_outlined,
                     selected: _asVendor == true,
                     onTap: () => setState(() {

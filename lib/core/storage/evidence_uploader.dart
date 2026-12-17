@@ -5,8 +5,7 @@ import '../../domain/models/dispute.dart';
 /// The upload did not complete. Nothing was attached.
 class UploadFailed implements Exception {
   const UploadFailed([
-    this.message = 'The upload did not finish. Check your connection and try '
-        'again.',
+    this.message = 'Upload failed. Check your connection and try again.',
   ]);
   final String message;
 

@@ -5,6 +5,7 @@ import '../core/theme/app_dimens.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_typography.dart';
 import 'sd_button.dart';
+import 'sd_photo.dart';
 
 /// Transient messages.
 ///
@@ -95,10 +96,14 @@ class SdEmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.photo,
     super.key,
   });
 
   final IconData icon;
+
+  /// A photo from [SdImages] shown in place of [icon].
+  final String? photo;
   final String title;
   final String message;
   final String? actionLabel;
@@ -113,15 +118,24 @@ class SdEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: c.primarySubtle,
-                shape: BoxShape.circle,
+            if (photo != null)
+              SdPhoto(
+                photo!,
+                width: 200,
+                height: 150,
+                radius: Radii.rXl,
+                alignment: const Alignment(0, -0.3),
+              )
+            else
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: c.primarySubtle,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 30, color: c.onPrimarySubtle),
               ),
-              child: Icon(icon, size: 30, color: c.onPrimarySubtle),
-            ),
             Gap.h20,
             Text(
               title,

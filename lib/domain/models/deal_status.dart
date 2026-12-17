@@ -109,20 +109,18 @@ enum DealStatus {
   String get explainer => switch (this) {
         draft => 'Only you can see this. Send it when the terms look right.',
         pendingAcceptance =>
-          'Waiting for the other party to review and accept your terms.',
+          'Waiting for the other side to accept.',
         declined => 'The other party did not accept these terms.',
         awaitingFunding =>
-          'Terms are agreed. Deposit the funds to start the deal safely.',
+          'Terms agreed. Pay in to start the deal.',
         funded =>
-          'Your money is held securely by SafeDeal. It will not reach the '
-              'seller until you confirm delivery.',
+          'Your money is safe with us until you confirm delivery.',
         delivered =>
-          'The seller says they have delivered. Inspect it, then release the '
-              'payment or open a dispute.',
+          'Marked as delivered. Check it, then release payment or open a '
+          'dispute.',
         completed => 'Payment released. This deal is closed.',
         disputed =>
-          'Funds are frozen while our team reviews the evidence from both '
-              'sides. Nobody can move this money.',
+          'Money is frozen while we review both sides.',
         refunded => 'The money was returned to the buyer. This deal is closed.',
         cancelled => 'This deal was called off before any money was deposited.',
         expired => 'This deal timed out before it was funded.',

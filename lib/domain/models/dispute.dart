@@ -12,7 +12,7 @@ enum DisputeReason {
   ),
   notAsDescribed(
     'Not as described',
-    'I received something materially different from what we agreed.',
+    'It\'s not what we agreed.',
   ),
   damaged('Arrived damaged', 'The item was broken or unusable on arrival.'),
   counterfeit('Counterfeit or fake', 'The item is not genuine.'),
@@ -202,11 +202,11 @@ enum DisputeStatus {
 enum DisputeOutcome {
   forBuyer(
     'Refund the buyer',
-    'The full amount returns to the buyer. The seller receives nothing.',
+    'The buyer gets a full refund.',
   ),
   forSeller(
     'Release to the seller',
-    'The seller is paid in full. The buyer receives nothing back.',
+    'The seller is paid in full.',
   );
 
   const DisputeOutcome(this.label, this.consequence);

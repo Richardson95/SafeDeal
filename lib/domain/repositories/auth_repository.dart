@@ -19,12 +19,12 @@ sealed class AuthFailure implements Exception {
 
 class InvalidCredentials extends AuthFailure {
   const InvalidCredentials()
-      : super('That email and password combination is not correct.');
+      : super('Wrong email or password.');
 }
 
 class EmailAlreadyRegistered extends AuthFailure {
   const EmailAlreadyRegistered()
-      : super('An account already exists with this email address.');
+      : super('This email already has an account.');
 }
 
 class WeakPassword extends AuthFailure {
@@ -33,7 +33,7 @@ class WeakPassword extends AuthFailure {
 
 class InvalidOtp extends AuthFailure {
   const InvalidOtp()
-      : super('That code is not correct. Check it and try again.');
+      : super('Wrong code. Try again.');
 }
 
 class OtpExpired extends AuthFailure {
@@ -45,17 +45,17 @@ class OtpExpired extends AuthFailure {
 /// hands them a free oracle.
 class TooManyAttempts extends AuthFailure {
   const TooManyAttempts(this.retryAfter)
-      : super('Too many attempts. Please wait before trying again.');
+      : super('Too many attempts. Try again later.');
   final Duration retryAfter;
 }
 
 class NetworkFailure extends AuthFailure {
   const NetworkFailure()
-      : super('We could not reach SafeDeal. Check your connection.');
+      : super('No connection. Check your internet.');
 }
 
 class SessionExpired extends AuthFailure {
-  const SessionExpired() : super('Your session expired. Please sign in again.');
+  const SessionExpired() : super('Session expired. Sign in again.');
 }
 
 /// A KYC submission was rejected — bad scan, mismatched name, expired document.
