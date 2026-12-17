@@ -15,7 +15,7 @@ _All prices are approximate as of late 2026, at about ₦1,550 to $1. Confirm ev
 | App stores | **Google Play and Apple App Store** at launch. The App Store is a must |
 | Who holds the money | **Not SafeDeal.** Paystack balance (with Paystack's written approval) or a partner bank's escrow account |
 | Payment methods | **Bank transfer is the main method.** Card is optional (the buyer pays the card fee). **USSD removed** |
-| Fee | **Flat by deal size, ₦500 to ₦5,000** (section 7), ₦5,000 minimum deal. **Split 50/50 by default**; parties can change it per deal. Per deal only, no subscription |
+| Fee | **Flat by deal size, ₦500 to ₦6,000** (section 7), ₦5,000 minimum deal. **Split 50/50 by default**; parties can change it per deal. Per deal only, no subscription |
 | Identity checks | **Buyers:** nothing beyond sign-up, up to **₦100k per deal**; BVN plus selfie above that. Refunds go back to the account they paid from. **Vendors:** must verify with **BVN plus a selfie** to sell; they're paid only into a bank account in their BVN name |
 | Licence and setup budget | **₦1.5M** |
 
@@ -133,17 +133,23 @@ Pay the NDPC tier upgrades from revenue as the user count grows.
 
 ---
 
-## 7. Fees and margins (flat fee by deal size, split 50/50; changed 16 Dec)
+## 7. Fees and margins (flat fee by deal size, split 50/50; bands changed 17 Dec)
 
-Minimum deal ₦5,000. Fee by deal amount: ₦5,000–₦19,000 → **₦500**; ₦19,001–₦50,000 → **₦1,000**; ₦50,001–₦150,000 → **₦2,000**; ₦150,001–₦500,000 → **₦3,500**; above ₦500,000 → **₦5,000**. Split 50/50 by default; the creator can set buyer-pays-all or vendor-pays-all, and the other side agrees by accepting.
+Minimum deal ₦5,000. Split 50/50 by default; the creator can set buyer-pays-all or vendor-pays-all, and the other side agrees by accepting.
 
-| Deal | SafeDeal fee | Buyer / vendor each pay | Paystack costs | SafeDeal keeps (before 7.5% VAT) |
+"Paystack costs" assumes the worst case: 1.5% + ₦100 (capped at ₦2,000) to collect, plus ₦10/₦25/₦50 to pay the vendor out. If bank transfer turns out to be billed as a dedicated virtual account (1% capped at ₦300), costs are lower and margins higher. Confirm with Paystack.
+
+| Deal amount | SafeDeal fee | Each side pays (50/50) | Paystack costs at band top | SafeDeal keeps at band top (before 7.5% VAT) |
 |---|---|---|---|---|
-| ₦10,000 | ₦500 | ₦250 / ₦250 | ~₦125 | ~₦375 |
-| ₦20,000 | ₦1,000 | ₦500 / ₦500 | ~₦225 | ~₦775 |
-| ₦50,000 | ₦1,000 | ₦500 / ₦500 | ~₦325 | ~₦675 |
-| ₦100,000 | ₦2,000 | ₦1,000 / ₦1,000 | ~₦350 | ~₦1,650 |
-| ₦1,000,000 | ₦5,000 | ₦2,500 / ₦2,500 | ~₦350 | ~₦4,650 |
+| ₦5,000 – ₦10,000 | ₦500 | ₦250 | ~₦275 | ~₦225 |
+| ₦10,001 – ₦20,000 | ₦750 | ₦375 | ~₦425 | ~₦325 |
+| ₦20,001 – ₦35,000 | ₦1,000 | ₦500 | ~₦650 | ~₦350 |
+| ₦35,001 – ₦50,000 | ₦1,500 | ₦750 | ~₦875 | ~₦625 |
+| ₦50,001 – ₦100,000 | ₦2,500 | ₦1,250 | ~₦1,650 | ~₦850 |
+| ₦100,001 – ₦250,000 | ₦3,000 | ₦1,500 | ~₦2,050 | ~₦950 |
+| ₦250,001 – ₦500,000 | ₦4,000 | ₦2,000 | ~₦2,050 | ~₦1,950 |
+| ₦500,001 – ₦1,000,000 | ₦5,000 | ₦2,500 | ~₦2,050 | ~₦2,950 |
+| above ₦1,000,000 | ₦6,000 | ₦3,000 | ~₦2,050 | ~₦3,950 |
 
 **No subscriptions** (dropped 16 Dec): per-deal fees only for launch. Paystack's per-deal cost made heavy subscribers loss-making, and Apple may demand in-app purchase. Revisit later with a deal cap.
 

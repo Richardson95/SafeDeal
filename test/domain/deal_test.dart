@@ -59,26 +59,26 @@ void main() {
       expect(d.feePayer, FeePayer.split);
     });
 
-    test('₦50,000 is in the ₦1,000 band', () {
-      expect(_deal().fullFee, Money.fromMajor(1000));
+    test('₦50,000 is in the ₦1,500 band', () {
+      expect(_deal().fullFee, Money.fromMajor(1500));
     });
 
     test('split: each side pays half', () {
       final d = _deal(feePayer: FeePayer.split);
-      expect(d.buyerPays, Money.fromMajor(50500));
-      expect(d.sellerReceives, Money.fromMajor(49500));
+      expect(d.buyerPays, Money.fromMajor(50750));
+      expect(d.sellerReceives, Money.fromMajor(49250));
     });
 
     test('buyer pays: vendor receives the full agreed amount', () {
       final d = _deal(feePayer: FeePayer.buyer);
-      expect(d.buyerPays, Money.fromMajor(51000));
+      expect(d.buyerPays, Money.fromMajor(51500));
       expect(d.sellerReceives, Money.fromMajor(50000));
     });
 
     test('vendor pays: buyer is debited only the agreed amount', () {
       final d = _deal(feePayer: FeePayer.seller);
       expect(d.buyerPays, Money.fromMajor(50000));
-      expect(d.sellerReceives, Money.fromMajor(49000));
+      expect(d.sellerReceives, Money.fromMajor(48500));
     });
 
     test('the platform never creates or destroys money', () {
@@ -98,21 +98,38 @@ void main() {
 
     test('band edges', () {
       expect(fee(5000), Money.fromMajor(500));
-      expect(fee(19000), Money.fromMajor(500));
-      expect(fee(19001), Money.fromMajor(1000));
-      expect(fee(50000), Money.fromMajor(1000));
-      expect(fee(50001), Money.fromMajor(2000));
-      expect(fee(150000), Money.fromMajor(2000));
-      expect(fee(150001), Money.fromMajor(3500));
-      expect(fee(500000), Money.fromMajor(3500));
+      expect(fee(10000), Money.fromMajor(500));
+      expect(fee(10001), Money.fromMajor(750));
+      expect(fee(20000), Money.fromMajor(750));
+      expect(fee(20001), Money.fromMajor(1000));
+      expect(fee(35000), Money.fromMajor(1000));
+      expect(fee(35001), Money.fromMajor(1500));
+      expect(fee(50000), Money.fromMajor(1500));
+      expect(fee(50001), Money.fromMajor(2500));
+      expect(fee(100000), Money.fromMajor(2500));
+      expect(fee(100001), Money.fromMajor(3000));
+      expect(fee(250000), Money.fromMajor(3000));
+      expect(fee(250001), Money.fromMajor(4000));
+      expect(fee(500000), Money.fromMajor(4000));
       expect(fee(500001), Money.fromMajor(5000));
-      expect(fee(50000000), Money.fromMajor(5000));
+      expect(fee(1000000), Money.fromMajor(5000));
+      expect(fee(1000001), Money.fromMajor(6000));
+      expect(fee(50000000), Money.fromMajor(6000));
+    });
+
+    test('the fee never shrinks as the deal grows', () {
+      var previous = FeeSchedule.feeFor(FeeSchedule.minimumDeal);
+      for (var major = 5000; major <= 2000000; major += 500) {
+        final f = fee(major);
+        expect(f >= previous, isTrue, reason: 'fee fell at ₦$major');
+        previous = f;
+      }
     });
 
     test('a kobo over a band edge moves up a band', () {
       expect(
-        FeeSchedule.feeFor(Money.fromMajor(19000) + const Money(1)),
-        Money.fromMajor(1000),
+        FeeSchedule.feeFor(Money.fromMajor(10000) + const Money(1)),
+        Money.fromMajor(750),
       );
     });
 
@@ -124,7 +141,7 @@ void main() {
 
   group('perspective', () {
     test('buyer sees what they pay, seller sees what they receive', () {
-      expect(_deal(currentUserIsBuyer: true).yourAmount, Money.fromMajor(51000));
+      expect(_deal(currentUserIsBuyer: true).yourAmount, Money.fromMajor(51500));
       expect(
         _deal(currentUserIsBuyer: false).yourAmount,
         Money.fromMajor(50000),
@@ -140,7 +157,7 @@ void main() {
   group('escrow custody', () {
     test('a funded deal reports the full buyer debit as held', () {
       expect(_deal(status: DealStatus.funded).amountInEscrow,
-          Money.fromMajor(51000));
+          Money.fromMajor(51500));
     });
 
     test('an unfunded or closed deal holds nothing', () {
