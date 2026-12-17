@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/providers.dart';
 import '../../core/router/app_router.dart';
@@ -19,10 +18,14 @@ import '../../domain/repositories/auth_repository.dart';
 /// and a wrong code clears the boxes rather than leaving the user to delete six
 /// digits by hand.
 class OtpPage extends ConsumerStatefulWidget {
-  const OtpPage({required this.destination, super.key});
+  const OtpPage({required this.destination, this.asVendor = false, super.key});
 
   /// The phone number the code was sent to. Displayed masked.
   final String destination;
+
+  /// Chose "I'm a vendor" at sign-up: go on to BVN + selfie once the code
+  /// clears, rather than dropping them on the dashboard.
+  final bool asVendor;
 
   @override
   ConsumerState<OtpPage> createState() => _OtpPageState();
@@ -74,12 +77,27 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     });
 
     try {
-      await ref.read(authRepositoryProvider).verifyOtp(code);
-      if (!mounted) return;
+      // Read before the await: signing in re-runs the router's redirect, which
+      // can replace this page and leave `ref` and `context` unusable.
+      final router = ref.read(routerProvider);
+      final appLock = ref.read(appLockProvider.notifier);
 
-      ref.read(appLockProvider.notifier).unlock();
-      SdSnack.success(context, 'Your account is verified. Welcome to SafeDeal.');
-      context.go(SdRoute.home.path);
+      await ref.read(authRepositoryProvider).verifyOtp(code);
+
+      appLock.unlock();
+      if (mounted) {
+        SdSnack.success(
+          context,
+          widget.asVendor
+              ? 'Phone confirmed. Now verify your BVN to start selling.'
+              : 'Your account is verified. Welcome to SafeDeal.',
+        );
+      }
+      // Home goes underneath, so backing out of verification lands there.
+      router.go(SdRoute.home.path);
+      if (widget.asVendor) {
+        unawaited(router.push('${SdRoute.verification.path}?start=bvn'));
+      }
     } on AuthFailure catch (e) {
       if (!mounted) return;
       setState(() => _hasError = true);

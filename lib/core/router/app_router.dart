@@ -183,7 +183,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SdRoute.verifyOtp.path,
         builder: (context, state) =>
-            OtpPage(destination: state.uri.queryParameters['to'] ?? ''),
+            OtpPage(
+              destination: state.uri.queryParameters['to'] ?? '',
+              asVendor: state.uri.queryParameters['vendor'] == '1',
+            ),
       ),
       GoRoute(
         path: SdRoute.forgotPassword.path,
@@ -263,7 +266,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: SdRoute.verification.path,
-        builder: (_, _) => const VerificationPage(),
+        builder: (_, state) => VerificationPage(
+          startWithBvn: state.uri.queryParameters['start'] == 'bvn',
+        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

@@ -14,11 +14,33 @@ import '../../domain/repositories/auth_repository.dart';
 /// limit. Vendors must reach BVN verification to sell and be paid. Each rung
 /// states plainly what it costs the user (more identity) and what it buys them. Framing verification as a benefit rather than
 /// an obstacle is the difference between a 20% and an 80% completion rate.
-class VerificationPage extends ConsumerWidget {
-  const VerificationPage({super.key});
+class VerificationPage extends ConsumerStatefulWidget {
+  const VerificationPage({this.startWithBvn = false, super.key});
+
+  /// Open the BVN + selfie sheet on arrival. Set when someone signs up as a
+  /// vendor, so the step they chose is in front of them, not one tap away.
+  final bool startWithBvn;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VerificationPage> createState() => _VerificationPageState();
+}
+
+class _VerificationPageState extends ConsumerState<VerificationPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.startWithBvn) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final level = ref.read(currentUserProvider)?.verification;
+      // Already able to sell: nothing to open.
+      if (level == null || level.canSell) return;
+      _IdentityFlow.show(context, ref);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final user = ref.watch(currentUserProvider);
     if (user == null) return const SizedBox.shrink();
@@ -51,7 +73,7 @@ class VerificationPage extends ConsumerWidget {
               _LevelCard(
                 level: level,
                 current: user.verification,
-                onStart: () => _start(context, ref, level),
+                onStart: () => _start(level),
               ),
               Gap.h12,
             ],
@@ -69,11 +91,7 @@ class VerificationPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _start(
-    BuildContext context,
-    WidgetRef ref,
-    VerificationLevel level,
-  ) async {
+  Future<void> _start(VerificationLevel level) async {
     switch (level) {
       case VerificationLevel.unverified:
       case VerificationLevel.basic:

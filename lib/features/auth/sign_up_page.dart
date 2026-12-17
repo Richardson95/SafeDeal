@@ -30,6 +30,16 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
   bool _busy = false;
   bool _acceptedTerms = false;
 
+  /// Null until the user picks. There is no default on purpose: a vendor who
+  /// skims past a pre-selected "buyer" would land without the BVN step and
+  /// discover it only when their first buyer is waiting.
+  ///
+  /// This is not stored as an account type. What a user may do is decided by
+  /// their verification level alone, so a buyer can become a vendor later by
+  /// verifying, and a vendor can always buy.
+  bool? _asVendor;
+  bool _roleError = false;
+
   PasswordStrength _strength = PasswordStrength.none;
 
   @override
@@ -52,10 +62,15 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
       _emailError = emailError;
       _phoneError = phoneError;
       _passwordError = passwordError;
+      _roleError = _asVendor == null;
     });
 
     if ([nameError, emailError, phoneError, passwordError]
         .any((e) => e != null)) {
+      return;
+    }
+    if (_asVendor == null) {
+      SdSnack.error(context, 'Tell us whether you are buying or selling.');
       return;
     }
     if (!_acceptedTerms) {
@@ -75,7 +90,11 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
 
       // Sign-up does not sign you in. The account exists but is unverified
       // until the OTP clears, so we route to /verify rather than /dashboard.
-      context.push('${SdRoute.verifyOtp.path}?to=${Uri.encodeComponent(_phone.text)}');
+      // A vendor goes on to BVN + selfie straight after the OTP.
+      context.push(
+        '${SdRoute.verifyOtp.path}?to=${Uri.encodeComponent(_phone.text)}'
+        '${_asVendor! ? '&vendor=1' : ''}',
+      );
     } on AuthFailure catch (e) {
       if (!mounted) return;
       switch (e) {
@@ -117,8 +136,42 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
                   ),
                   Gap.h8,
                   Text(
-                    'It takes about a minute. You can verify your ID later.',
+                    _asVendor ?? false
+                        ? 'It takes about two minutes. Vendors verify with '
+                            'their BVN and a selfie right after sign-up.'
+                        : 'It takes about a minute.',
                     style: SdType.bodyLarge.copyWith(color: c.textSecondary),
+                  ),
+                  Gap.h32,
+                  Text(
+                    'HOW WILL YOU USE SAFEDEAL?',
+                    style: SdType.labelSmall.copyWith(
+                      color: _roleError ? c.error : c.textTertiary,
+                    ),
+                  ),
+                  Gap.h12,
+                  SdSelectCard(
+                    title: "I'm buying",
+                    subtitle: 'Pay safely for things you buy. Nothing to '
+                        'verify for deals up to ₦100,000.',
+                    icon: Icons.shopping_bag_outlined,
+                    selected: _asVendor == false,
+                    onTap: () => setState(() {
+                      _asVendor = false;
+                      _roleError = false;
+                    }),
+                  ),
+                  Gap.h12,
+                  SdSelectCard(
+                    title: "I'm a vendor",
+                    subtitle: 'Sell and get paid. Needs your BVN and a selfie. '
+                        'You can still buy too.',
+                    icon: Icons.storefront_outlined,
+                    selected: _asVendor == true,
+                    onTap: () => setState(() {
+                      _asVendor = true;
+                      _roleError = false;
+                    }),
                   ),
                   Gap.h32,
                   SdTextField(
