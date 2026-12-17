@@ -4,6 +4,7 @@ import '../../domain/models/sd_user.dart';
 import '../../domain/models/trust_score.dart';
 import '../../domain/models/verification_level.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/repositories/payout_repository.dart' show namesMatch;
 
 /// In-memory [AuthRepository] for development and widget tests.
 ///
@@ -286,6 +287,18 @@ class FakeAuthRepository implements AuthRepository {
   /// KYC flow whose rejection screen does not work.
   static const rejectedBvnSuffix = '0000';
 
+  /// A BVN ending in this belongs to someone else by name, so the
+  /// name-mismatch rejection is reachable in development.
+  static const otherPersonBvnSuffix = '9999';
+
+  /// The name the BVN registry holds. Stands in for the verification
+  /// partner's lookup: surname first, in capitals, as banks keep it.
+  static String _bvnRecordName(String bvn, String typedName) {
+    if (bvn.endsWith(otherPersonBvnSuffix)) return 'EZE CHINEDU EMEKA';
+    final parts = typedName.trim().split(RegExp(r'\s+'));
+    return [parts.last, ...parts.take(parts.length - 1)].join(' ').toUpperCase();
+  }
+
   @override
   Future<void> submitIdentityVerification(IdentitySubmission submission) async {
     // Document review is slow in reality. Modelling it forces the UI to have a
@@ -305,7 +318,21 @@ class FakeAuthRepository implements AuthRepository {
       );
     }
 
-    _emit(_reScore(user, VerificationLevel.identity));
+    // The selfie proves the BVN is theirs. This proves the account is: the
+    // name they signed up with must be the name on the BVN. From here on,
+    // payouts are checked against the BVN name, never the typed one.
+    final bvnName = _bvnRecordName(submission.bvn, user.fullName);
+    if (!namesMatch(user.fullName, bvnName)) {
+      throw const VerificationRejected(
+        'The name on this BVN does not match the name on your SafeDeal '
+        'account. Contact support to correct your name.',
+      );
+    }
+
+    _emit(
+      _reScore(user, VerificationLevel.identity)
+          .copyWith(verifiedName: bvnName),
+    );
   }
 
   @override
@@ -341,6 +368,17 @@ class FakeAuthRepository implements AuthRepository {
     await Future<void>.delayed(latency);
     final user = _current;
     if (user == null) throw const SessionExpired();
+
+    // Once BVN-verified, the name is the BVN's. Letting it drift would show
+    // counterparties a name nobody checked.
+    if (fullName != null &&
+        user.verifiedName != null &&
+        !namesMatch(fullName, user.verifiedName!)) {
+      throw const VerificationRejected(
+        'Your name is set by your BVN and cannot be changed to a different '
+        'one. Contact support if it is wrong.',
+      );
+    }
     _emit(user.copyWith(fullName: fullName ?? user.fullName));
   }
 
@@ -376,6 +414,7 @@ class FakeAuthRepository implements AuthRepository {
     return SdUser(
       id: 'usr_demo',
       fullName: 'Adaeze Okonkwo',
+      verifiedName: 'OKONKWO ADAEZE',
       email: demoEmail,
       phone: '+2348031234521',
       verification: VerificationLevel.identity,
@@ -395,6 +434,7 @@ class FakeAuthRepository implements AuthRepository {
     return SdUser(
       id: 'usr_agent',
       fullName: 'Ifeoma Nwachukwu',
+      verifiedName: 'NWACHUKWU IFEOMA',
       email: agentEmail,
       phone: '+2348090000001',
       verification: VerificationLevel.identity,

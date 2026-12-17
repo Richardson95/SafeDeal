@@ -87,19 +87,37 @@ abstract interface class PayoutRepository {
 
 /// Whether the name a bank holds is the same person as [verifiedName].
 ///
-/// Banks reorder names ("OKONKWO ADAEZE C") and add middle names or initials,
-/// so this is not string equality: every word of the verified name must appear
-/// in the account name. At least two words are required, so a lone first name
-/// cannot match a stranger who shares it.
+/// Banks reorder names, add middle names, and shorten them to initials, so
+/// this is not string equality. Every word of the verified name must appear in
+/// the account name, either in full or as an initial: BVN "OKONKWO ADAEZE
+/// CHIDINMA" matches account "OKONKWO ADAEZE C.".
+///
+/// At least two words must match in full, so initials can only stand in for
+/// extra names. "ADAEZE O." does not match "Adaeze Okonkwo", and a lone first
+/// name cannot match a stranger who shares it.
 bool namesMatch(String verifiedName, String accountName) {
-  Set<String> words(String s) => s
+  List<String> tokens(String s) => s
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z\s-]'), ' ')
       .split(RegExp(r'[\s-]+'))
-      .where((w) => w.length > 1)
-      .toSet();
+      .where((w) => w.isNotEmpty)
+      .toList();
 
-  final verified = words(verifiedName);
+  final verified = tokens(verifiedName).where((w) => w.length > 1).toSet();
   if (verified.length < 2) return false;
-  return words(accountName).containsAll(verified);
+
+  final account = tokens(accountName);
+  final fullWords = account.where((w) => w.length > 1).toSet();
+  // Each initial can stand in for one name only.
+  final initials = account.where((w) => w.length == 1).toList();
+
+  var fullMatches = 0;
+  for (final word in verified) {
+    if (fullWords.contains(word)) {
+      fullMatches++;
+    } else if (!initials.remove(word[0])) {
+      return false;
+    }
+  }
+  return fullMatches >= 2;
 }

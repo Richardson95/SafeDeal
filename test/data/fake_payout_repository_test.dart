@@ -13,6 +13,37 @@ void main() {
       expect(namesMatch('Adaeze Okonkwo', 'Okonkwo Adaeze Chidinma'), isTrue);
     });
 
+    test('accepts an initial for a middle name the BVN has in full', () {
+      expect(
+        namesMatch('OKONKWO ADAEZE CHIDINMA', 'OKONKWO ADAEZE C.'),
+        isTrue,
+      );
+      expect(namesMatch('OKONKWO ADAEZE CHIDINMA', 'C. ADAEZE OKONKWO'), isTrue);
+    });
+
+    test('rejects an initial that does not fit the middle name', () {
+      expect(
+        namesMatch('OKONKWO ADAEZE CHIDINMA', 'OKONKWO ADAEZE N.'),
+        isFalse,
+      );
+    });
+
+    test('initials cannot replace the first name or surname', () {
+      expect(namesMatch('Adaeze Okonkwo', 'ADAEZE O.'), isFalse);
+      expect(namesMatch('OKONKWO ADAEZE CHIDINMA', 'OKONKWO A. C.'), isFalse);
+    });
+
+    test('one initial cannot stand in for two names', () {
+      expect(
+        namesMatch('OKONKWO ADAEZE CHIDINMA CHIOMA', 'OKONKWO ADAEZE C.'),
+        isFalse,
+      );
+      expect(
+        namesMatch('OKONKWO ADAEZE CHIDINMA CHIOMA', 'OKONKWO ADAEZE C. C.'),
+        isTrue,
+      );
+    });
+
     test('rejects a different person', () {
       expect(namesMatch('Adaeze Okonkwo', 'CHINEDU EMEKA EZE'), isFalse);
     });

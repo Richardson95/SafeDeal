@@ -108,8 +108,10 @@ final payoutRepositoryProvider = Provider<PayoutRepository>((ref) {
   ref.listen<SdUser?>(currentUserProvider, (_, user) {
     repo
       ..userId = user?.id
-      ..verifiedName = user?.fullName ?? ''
-      ..canReceivePayouts = user?.verification.canSell ?? false
+      // The BVN record's name, never the name typed at sign-up.
+      ..verifiedName = user?.verifiedName ?? ''
+      ..canReceivePayouts =
+          (user?.verification.canSell ?? false) && user?.verifiedName != null
       ..publish();
   }, fireImmediately: true);
 

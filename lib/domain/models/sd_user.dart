@@ -36,6 +36,7 @@ class SdUser {
     required this.joinedAt,
     this.avatarUrl,
     this.businessName,
+    this.verifiedName,
     this.isPremium = false,
     this.role = UserRole.member,
   });
@@ -49,6 +50,15 @@ class SdUser {
   final DateTime joinedAt;
   final String? avatarUrl;
   final String? businessName;
+
+  /// The name on the user's BVN record, as the verification partner returned
+  /// it. Null until BVN verification passes. Set by the server, never typed.
+  ///
+  /// Payout accounts are checked against this, not [fullName]. [fullName] is
+  /// whatever was typed at sign-up; checking payouts against it would let
+  /// someone verify with their own BVN and then be paid into an account in any
+  /// name they chose to sign up with.
+  final String? verifiedName;
 
   /// Paid subscriber — earns the gold treatment.
   final bool isPremium;
@@ -100,6 +110,7 @@ class SdUser {
     TrustScore? trustScore,
     String? avatarUrl,
     String? businessName,
+    String? verifiedName,
     bool? isPremium,
     UserRole? role,
   }) =>
@@ -113,6 +124,7 @@ class SdUser {
         joinedAt: joinedAt,
         avatarUrl: avatarUrl ?? this.avatarUrl,
         businessName: businessName ?? this.businessName,
+        verifiedName: verifiedName ?? this.verifiedName,
         isPremium: isPremium ?? this.isPremium,
         role: role ?? this.role,
       );

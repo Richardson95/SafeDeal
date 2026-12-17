@@ -45,7 +45,10 @@ class _AddPayoutAccountPageState extends ConsumerState<AddPayoutAccountPage> {
 
   bool get _matches =>
       _resolvedName != null &&
-      namesMatch(ref.read(currentUserProvider)?.fullName ?? '', _resolvedName!);
+      namesMatch(
+        ref.read(currentUserProvider)?.verifiedName ?? '',
+        _resolvedName!,
+      );
 
   Future<void> _maybeResolve() async {
     final bank = _bank;
