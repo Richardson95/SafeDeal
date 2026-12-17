@@ -105,12 +105,47 @@ void main() {
       expect(PaymentChannel.card.hasProcessingFee, isTrue);
     });
 
-    test('processing fee uses basis points, not floats', () {
-      // 1.5% of ₦100,000 is exactly ₦1,500.
+    Money card(num major) =>
+        PaymentChannel.card.processingFeeOn(Money.fromMajor(major));
+
+    test('bank transfer adds nothing', () {
       expect(
-        PaymentChannel.card.processingFeeOn(Money.fromMajor(100000)),
-        Money.fromMajor(1500),
+        PaymentChannel.bankTransfer.processingFeeOn(Money.fromMajor(50000)),
+        Money.fromMajor(0),
       );
+    });
+
+    test('card adds 1.5% + ₦100, grossed up so escrow gets the full amount',
+        () {
+      expect(card(5000), Money.fromMajor(177.66));
+      expect(card(50000), Money.fromMajor(862.94));
+      expect(card(100000), Money.fromMajor(1624.37));
+    });
+
+    test('card charge never exceeds Paystack\'s ₦2,000 cap', () {
+      expect(card(126000), Money.fromMajor(2000));
+      expect(card(1000000), Money.fromMajor(2000));
+      expect(card(50000000), Money.fromMajor(2000));
+    });
+
+    test('after Paystack\'s cut, exactly the deal amount is left', () {
+      for (var major = 5000; major <= 300000; major += 777) {
+        final net = Money.fromMajor(major);
+        final charged = net + PaymentChannel.card.processingFeeOn(net);
+        final kept = charged - PaystackCardPricing.feeOn(charged);
+        expect(kept >= net, isTrue, reason: 'short at ₦$major');
+        // And not overcharged: one kobo less would leave escrow short.
+        final less = charged - const Money(1);
+        expect(less - PaystackCardPricing.feeOn(less) < net, isTrue,
+            reason: 'overcharged at ₦$major');
+      }
+    });
+
+    test('the ₦100 is waived on payments under ₦2,500', () {
+      expect(PaystackCardPricing.feeOn(Money.fromMajor(2000)),
+          Money.fromMajor(30));
+      expect(PaystackCardPricing.feeOn(Money.fromMajor(2500)),
+          Money.fromMajor(137.5));
     });
   });
 

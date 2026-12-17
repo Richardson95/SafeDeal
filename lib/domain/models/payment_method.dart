@@ -13,33 +13,84 @@ import 'money.dart';
 /// to a bank account when that deal ends; SafeDeal never keeps a stored balance
 /// for anyone, because that is e-money and needs a CBN licence.
 enum PaymentChannel {
+  /// Free to the buyer: SafeDeal's fee covers Paystack's cost here.
   bankTransfer(
     'Bank transfer',
     'Transfer to a one-time account number. Confirms in minutes.',
-    feeBasisPoints: 0,
+    hasProcessingFee: false,
   ),
+
+  /// The buyer pays Paystack's card charge on top. Passing it through is
+  /// honest; hiding it inside SafeDeal's fee is not.
   card(
     'Debit card',
     'Instant. Verve, Mastercard, Visa.',
-    // Card acquirers charge; passing it through is honest, hiding it is not.
-    feeBasisPoints: 150,
+    hasProcessingFee: true,
   );
 
   const PaymentChannel(
     this.label,
     this.description, {
-    required this.feeBasisPoints,
+    required this.hasProcessingFee,
   });
 
   final String label;
   final String description;
+  final bool hasProcessingFee;
 
-  /// The processor's cut, on top of SafeDeal's platform fee.
-  final int feeBasisPoints;
+  /// What the buyer pays on top of [amount] so that, after Paystack takes its
+  /// charge, exactly [amount] reaches escrow. Zero for bank transfer.
+  ///
+  /// Paystack charges on the whole sum it collects, including this extra, so
+  /// adding 1.5% + ₦100 of [amount] would leave escrow short. This grosses up.
+  Money processingFeeOn(Money amount) => hasProcessingFee
+      ? PaystackCardPricing.chargeToReceive(amount) - amount
+      : Money(0, amount.currency);
+}
 
-  bool get hasProcessingFee => feeBasisPoints > 0;
+/// Paystack's local (Nigerian) card pricing, set 17 Dec 2026. Check
+/// paystack.com/pricing before launch: if it changes, change it here only.
+abstract final class PaystackCardPricing {
+  /// 1.5%.
+  static const basisPoints = 150;
 
-  Money processingFeeOn(Money amount) => amount.percentageOf(feeBasisPoints);
+  /// ₦100, in kobo. Waived on payments under [flatWaivedBelow].
+  static const flatKobo = 10000;
+
+  /// ₦2,500, in kobo.
+  static const flatWaivedBelow = 250000;
+
+  /// ₦2,000, in kobo. Paystack never takes more than this on one payment.
+  static const capKobo = 200000;
+
+  /// What Paystack keeps from a card payment of [charged].
+  static Money feeOn(Money charged) {
+    final flat = charged.minorUnits < flatWaivedBelow ? 0 : flatKobo;
+    final fee = charged.percentageOf(basisPoints).minorUnits + flat;
+    return Money(fee > capKobo ? capKobo : fee, charged.currency);
+  }
+
+  /// The smallest card charge that leaves at least [net] after [feeOn].
+  static Money chargeToReceive(Money net) {
+    final n = net.minorUnits;
+    bool covers(int charge) =>
+        charge - feeOn(Money(charge, net.currency)).minorUnits >= n;
+
+    // Once the cap applies, the fee is a flat ₦2,000.
+    final capped = n + capKobo;
+
+    // Below the cap: charge - (1.5% of charge + ₦100) = net, so
+    // charge ≈ (net + ₦100) / 0.985. Rounding in [feeOn] can put the true
+    // answer a kobo either side of that, so settle it exactly.
+    var charge = (n + flatKobo) * 10000 ~/ (10000 - basisPoints);
+    while (!covers(charge)) {
+      charge++;
+    }
+    while (covers(charge - 1)) {
+      charge--;
+    }
+    return Money(charge < capped ? charge : capped, net.currency);
+  }
 }
 
 /// A vendor's bank account, which escrow pays into when a deal completes.
